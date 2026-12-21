@@ -47,12 +47,16 @@ export function transitionRequest(state, action, scenario) {
       return { ...state, browserOpen: false }
     case 'connect':
       return state.phase === 'waiting' ? { ...state, browserOpen: false, connected: true } : state
+    case 'url-complete':
+      if (scenario.mode !== 'url' || state.revision !== action.revision || !state.connected
+        || !['waiting', 'checking'].includes(state.phase)) return state
+      return { ...state, phase: 'resuming', browserOpen: false, notice: '' }
     case 'check':
       return state.phase === 'waiting' ? { ...state, phase: 'checking', notice: '' } : state
     case 'settle': {
       if (state.revision !== action.revision) return state
       if (state.phase === 'checking' && !state.connected) {
-        return { ...state, phase: 'waiting', notice: 'The demo server has not confirmed a connection yet. Finish the simulated website step, then check again.' }
+        return { ...state, phase: 'waiting', notice: 'The demo server has not confirmed a connection yet. Finish the simulated website step; Teams will continue automatically when confirmation arrives.' }
       }
       if (state.phase !== 'submitting' && state.phase !== 'checking') return state
       const submittedSummary = scenario.mode === 'form'

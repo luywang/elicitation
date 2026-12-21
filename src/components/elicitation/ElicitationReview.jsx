@@ -10,7 +10,7 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
   return (
     <div className="elicitation-review">
       <div className="elicitation-review-top">
-        <span className="elicitation-prototype-label">PROTOTYPE</span>
+        <span className="elicitation-prototype-label">SELECT A DEMO SCENARIO:</span>
         <div className="elicitation-scenarios" role="group" aria-label="Prototype scenarios">
           {elicitationScenarios.map(item => (
             <button type="button" key={item.id} aria-pressed={scenario?.id === item.id} onClick={() => onSelect(item.chatId)}>{item.label}</button>

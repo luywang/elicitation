@@ -22,10 +22,11 @@ export default function useElicitation() {
 
   useEffect(() => {
     const timers = Object.entries(requests).flatMap(([id, request]) => {
-      if (!['submitting', 'checking', 'resuming'].includes(request.phase)) return []
+      const awaitingUrlCompletion = request.phase === 'waiting' && request.connected
+      if (!awaitingUrlCompletion && !['submitting', 'checking', 'resuming'].includes(request.phase)) return []
       return [setTimeout(() => dispatch({
         id,
-        type: request.phase === 'resuming' ? 'finish' : 'settle',
+        type: awaitingUrlCompletion ? 'url-complete' : request.phase === 'resuming' ? 'finish' : 'settle',
         revision: request.revision,
       }), request.phase === 'resuming' ? 1000 : 850)]
     })

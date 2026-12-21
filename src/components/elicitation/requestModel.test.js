@@ -45,7 +45,7 @@ test('accepted forms summarize submitted choices while clearing editable values 
   assert.equal(state.submittedSummary, 'Project: Agents Platform v2, Priority: Medium')
 })
 
-test('URL consent alone cannot complete a request; server check must follow connection', () => {
+test('URL consent and returning without connecting do not complete a request; manual checks remain available', () => {
   let state = step(newRequest(url), 'consent', url)
   assert.equal(state.phase, 'waiting')
   assert.equal(state.result, false)
@@ -60,6 +60,37 @@ test('URL consent alone cannot complete a request; server check must follow conn
   state = step(state, 'settle', url, { revision: state.revision })
   assert.equal(state.phase, 'resuming')
   assert.equal(state.submittedSummary, '')
+})
+
+test('URL completion notification resumes the task without a manual check and ignores duplicates', () => {
+  let state = step(newRequest(url), 'consent', url)
+  state = step(state, 'connect', url)
+  assert.equal(state.phase, 'waiting')
+  assert.equal(state.result, false)
+  assert.equal(state.browserOpen, false)
+  state = step(state, 'url-complete', url, { revision: state.revision })
+  assert.equal(state.phase, 'resuming')
+  assert.equal(state.result, false)
+  assert.equal(step(state, 'url-complete', url, { revision: state.revision }), state)
+  state = step(state, 'finish', url, { revision: state.revision })
+  assert.equal(state.phase, 'completed')
+  assert.equal(state.result, true)
+  assert.equal(step(state, 'url-complete', url, { revision: state.revision }), state)
+})
+
+test('URL completion cannot bypass website connection or revive stopped or restarted requests', () => {
+  const waiting = step(newRequest(url), 'consent', url)
+  assert.equal(step(waiting, 'url-complete', url, { revision: 0 }), waiting)
+  const connected = step(waiting, 'connect', url)
+  for (const action of ['decline', 'cancel', 'expire']) {
+    const stopped = step(connected, action, url)
+    assert.equal(step(stopped, 'url-complete', url, { revision: 0 }), stopped)
+  }
+  const restarted = step(step(step(connected, 'restart', url), 'consent', url), 'connect', url)
+  assert.equal(step(restarted, 'url-complete', url, { revision: 0 }), restarted)
+  assert.equal(step(restarted, 'url-complete', url, { revision: restarted.revision }).phase, 'resuming')
+  const pendingForm = newRequest(form)
+  assert.equal(step(pendingForm, 'url-complete', form, { revision: 0 }), pendingForm)
 })
 
 test('decline, cancel and expiry remain distinct and discard drafts', () => {

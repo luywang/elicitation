@@ -20,7 +20,7 @@ function WebsiteSimulation({ scenario, onAction }) {
   const dialogRef = useRef(null)
   useEffect(() => {
     const dialog = dialogRef.current
-    const returnTarget = dialog.closest('.elicitation-card')?.querySelector('.elicitation-primary')
+    const returnTarget = dialog.closest('.elicitation-card')
     dialog.showModal()
     return () => {
       dialog.close()
@@ -43,7 +43,7 @@ function WebsiteSimulation({ scenario, onAction }) {
         <h2 id="website-demo-title">Connect GitHub</h2>
         <p id="website-demo-description">In the product, this step opens in your system browser, outside Teams. This local demo does not sign in, request credentials, or connect an account.</p>
         <div className="elicitation-url">{scenario.url}</div>
-        <p>Simulate the website confirming your connection, then return to Teams and select <strong>Check again</strong>.</p>
+        <p>Simulate completing the website step. Teams will continue automatically when the demo server confirms your connection.</p>
         <div className="elicitation-actions">
           <button type="button" className="elicitation-primary" onClick={() => onAction('connect')}>Simulate connection</button>
           <button type="button" className="elicitation-secondary" onClick={() => onAction('return')}>Return without connecting</button>
@@ -62,7 +62,9 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
   const canCancel = ['pending', 'waiting', 'failed'].includes(phase)
   const needsInput = ['pending', 'waiting'].includes(phase)
   const action = type => dispatch({ id: scenario.id, type })
-  const status = scenario.mode === 'url' && phase === 'completed' ? 'Website step confirmed' : labels[phase]
+  const status = scenario.mode === 'url' && phase === 'completed'
+    ? 'Website step confirmed'
+    : phase === 'waiting' && request.connected ? 'Waiting for server confirmation' : labels[phase]
 
   useEffect(() => {
     if (phase !== 'pending') cardRef.current?.focus({ preventScroll: true })
@@ -192,9 +194,9 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                 </>
               ) : (
                 <>
-                  <p className="elicitation-help">Opening the website does not confirm a connection. Finish the website step, then check again.</p>
+                  <p className="elicitation-help">Finish the website step. Teams will continue automatically when the server confirms the connection. If confirmation does not arrive, use Check again.</p>
                   <div className="elicitation-actions">
-                    <button className="elicitation-primary" type="button" disabled={busy} onClick={() => action('check')}>{busy ? 'Checking...' : 'Check again'}</button>
+                    <button className="elicitation-secondary" type="button" disabled={busy} onClick={() => action('check')}>{busy ? 'Checking...' : 'Check again'}</button>
                     <button className="elicitation-secondary" type="button" disabled={busy} onClick={() => action('cancel')}>Cancel request</button>
                     <button className="elicitation-link" type="button" disabled={busy} onClick={() => action('open-browser')}>Open simulation</button>
                   </div>
