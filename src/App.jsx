@@ -10,8 +10,8 @@ import './App.css'
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat') // 'chat' | 'activity'
-  const [activeChatId, setActiveChatId] = useState(1)
-  const [readChatIds, setReadChatIds] = useState(() => new Set([1]))
+  const [activeChatId, setActiveChatId] = useState(4)
+  const [readChatIds, setReadChatIds] = useState(() => new Set([4]))
   const [sessions, setSessions] = useState(initialSessions)
   const [dynamicSessionMessages, setDynamicSessionMessages] = useState({})
   // Activity feed: persist which events the user has opened so unread decorations clear.
@@ -115,57 +115,18 @@ export default function App() {
       </div>
       {showFre && (
         <FreModal
-          title="Feature name"
-          subtitle="One-sentence pitch for what this feature is and why it matters to the audience watching the demo."
+          title="Agents, unblocked"
+          subtitle="Give an agent what it needs, without losing the conversation."
           onDismiss={dismissFre}
+          dismissLabel="Explore prototype"
         >
-          <h3 className="fre-section-title">Today</h3>
-          <p>
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Describe
-            the current experience the demo audience is familiar with — the
-            workflow, the surfaces, the people involved. Sed do eiusmod tempor
-            incididunt ut labore et dolore magna aliqua, ut enim ad minim
-            veniam, quis nostrud exercitation.
-          </p>
-
-          <h3 className="fre-section-title">Problem</h3>
-          <p>
-            Duis aute irure dolor in reprehenderit in voluptate velit esse
-            cillum dolore. Name the friction sharply: what breaks down today,
-            who feels it, and how often. Excepteur sint occaecat cupidatat non
-            proident, sunt in culpa qui officia deserunt mollit anim id est
-            laborum, consectetur adipiscing elit sed do eiusmod.
-          </p>
-
-          <h3 className="fre-section-title">Solution</h3>
-          <p>
-            Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris
-            nisi ut aliquip ex ea commodo consequat. Walk through the new
-            feature you're showing — the surface, the interaction, the moment
-            of delight. Duis aute irure dolor in reprehenderit in voluptate
-            velit esse cillum dolore eu fugiat nulla pariatur.
-          </p>
-          <p>
-            Excepteur sint occaecat cupidatat non proident, sunt in culpa qui
-            officia deserunt mollit anim id est laborum. If the feature is
-            best understood through a sequence, list the key beats here so the
-            audience knows what to look for as the demo plays.
-          </p>
-
-          <h3 className="fre-section-title">What this Unlocks</h3>
-          <p>
-            Sed ut perspiciatis unde omnis iste natus error sit voluptatem
-            accusantium doloremque laudantium. Spell out the downstream wins —
-            what gets faster, easier, or newly possible because of this
-            feature. Totam rem aperiam, eaque ipsa quae ab illo inventore
-            veritatis et quasi architecto beatae vitae dicta sunt explicabo.
-          </p>
-          <p>
-            Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit
-            aut fugit, sed quia consequuntur magni dolores eos qui ratione
-            voluptatem sequi nesciunt. Close with the audience-specific
-            takeaway — what the viewer should remember after the demo ends.
-          </p>
+          <h3 className="fre-section-title">Three moments to try</h3>
+          <p><strong>Jira form.</strong> Pick a project and priority, submit, and watch the task resume. Leave Project blank to see validation.</p>
+          <p><strong>GitHub connection.</strong> Review the destination, consent, and finish a simulated website step. Opening the website alone is not success.</p>
+          <p><strong>Private group request.</strong> Respond privately while the team keeps chatting. Compare your view with shared history.</p>
+          <h3 className="fre-section-title">Compare the experience</h3>
+          <p>Use Review controls to switch between inline and docked requests, simulate failure or expiry, and restart a scenario. Switching chats preserves pending requests and entered values.</p>
+          <p className="fre-modal-footnote">Interactive mock only. No real accounts, tickets, pull requests or MCP servers. Reloading resets the demo.</p>
         </FreModal>
       )}
     </div>

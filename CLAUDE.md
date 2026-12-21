@@ -41,7 +41,7 @@ npm run lint     # ESLint
 npm run preview  # Serve the production build locally
 ```
 
-No test runner is configured.
+No third-party test runner is configured. Focused elicitation lifecycle checks use Node's built-in runner: `node --test src\components\elicitation\requestModel.test.js`.
 
 ## Architecture
 

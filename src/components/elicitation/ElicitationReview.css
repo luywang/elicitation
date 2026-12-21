@@ -1,0 +1,57 @@
+.elicitation-review { padding: 10px 24px; border-bottom: 1px solid #e8e8e8; background: #fafafa; flex-shrink: 0; }
+.elicitation-review-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.elicitation-prototype-label { font-size: 10px; letter-spacing: 1px; font-weight: 600; color: #616161; }
+.elicitation-scenarios { display: flex; gap: 4px; flex-wrap: wrap; }
+.elicitation-scenarios button, .elicitation-review-actions button { padding: 6px 10px; font: inherit; font-size: 12px; border: 1px solid transparent; background: transparent; color: #616161; border-radius: 4px; cursor: pointer; }
+.elicitation-scenarios button[aria-pressed="true"] { background: #e8ebfa; color: #464aa0; border-color: #d3d5ed; font-weight: 600; }
+.elicitation-scenarios button:hover, .elicitation-review-actions button:hover:not(:disabled) { background: #ebebeb; }
+.elicitation-review-caption { font-size: 11px; color: #616161; margin-top: 6px; }
+.elicitation-review-options { position: relative; margin-left: auto; font-size: 12px; color: #616161; }
+.elicitation-review-options summary { cursor: pointer; padding: 6px 0; }
+.elicitation-review-popover { position: absolute; top: 34px; right: 0; width: min(320px, 75vw); max-height: min(70vh, 560px); overflow-y: auto; padding: 16px; background: #fff; border: 1px solid #d1d1d1; border-radius: 8px; box-shadow: 0 6px 24px #0002; z-index: 20; }
+.elicitation-review-popover label { display: grid; gap: 6px; color: #242424; margin-bottom: 16px; }
+.elicitation-review-popover select { font: inherit; min-height: 34px; padding: 5px; border: 1px solid #8a8a8a; border-radius: 4px; background: #fff; color: #242424; width: 100%; }
+.elicitation-review-popover p { margin: 12px 0 0; font-size: 11px; }
+.elicitation-review-note { font-size: 11px; color: #616161; line-height: 16px; }
+.elicitation-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.elicitation-review-actions button { border-color: #d1d1d1; }
+.elicitation-review-actions button:disabled { opacity: .5; cursor: default; }
+.elicitation-timeline-item { padding: 12px 0; }
+.elicitation-message-content { flex: 1; min-width: 0; max-width: 520px; }
+.elicitation-timeline-item-expanded .elicitation-card { max-width: 100%; }
+.elicitation-timeline-item-expanded .elicitation-message-content { max-width: 100%; }
+.elicitation-anchor { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: #616161; font-size: 12px; padding: 14px 0; }
+.elicitation-anchor button { border: 0; background: transparent; color: #5b5fc7; cursor: pointer; font: inherit; }
+.elicitation-dock { padding: 10px 24px; max-height: 44vh; overflow-y: auto; border-top: 1px solid #e8e8e8; background: #fafafa; }
+.elicitation-dock .elicitation-card { margin: 0 auto; max-width: 700px; }
+.elicitation-dock .elicitation-message { margin-left: auto; margin-right: auto; max-width: 740px; }
+.elicitation-dock .elicitation-message-content { max-width: 700px; }
+.elicitation-dock-toggle { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-bottom: 8px; padding: 8px 12px; border: 0; border-radius: 4px; background: #fafafa; color: #464aa0; text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.elicitation-dock-toggle:hover { background: #ebebeb; }
+.elicitation-dock-toggle svg { flex-shrink: 0; }
+.elicitation-dock-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.elicitation-dock-label { flex: 1; min-width: 0; font-weight: 600; }
+.elicitation-dock-collapsed .elicitation-dock-toggle { margin-bottom: 0; }
+.elicitation-dock-privacy { padding: 0 12px 8px; }
+.elicitation-reminder { display: flex; align-items: center; gap: 8px; margin: 4px 24px 8px; padding: 10px 12px; border: 1px solid #d3d5ed; border-radius: 4px; background: #f5f5fc; color: #464aa0; font-size: 12px; }
+.elicitation-reminder button { margin-left: auto; background: none; border: 0; color: #5b5fc7; font: inherit; font-weight: 600; cursor: pointer; }
+.chat-view-main:has(.elicitation-review) { min-height: 0; container-type: inline-size; container-name: elicitation-chat; }
+.chat-view-main:has(.elicitation-review) .chat-messages { min-height: 80px; }
+@media (max-width: 900px) {
+  .elicitation-review { padding: 8px 16px; }
+  .elicitation-review-top { gap: 6px; }
+  .elicitation-prototype-label { width: 100%; }
+}
+@media (max-width: 700px) {
+  .app-body:has(.elicitation-review) .chat-list-panel { display: none; }
+  .chat-view-main:has(.elicitation-review) .message-content-wrap { max-width: 90%; }
+  .elicitation-scenarios button { min-height: 40px; }
+  .elicitation-dock-toggle { min-height: 44px; }
+  .elicitation-dock { padding: 8px 16px; }
+}
+@container elicitation-chat (max-width: 560px) {
+  .chat-header-tabs, .chat-header-actions > :not(:last-child) { display: none; }
+  .chat-compose-area, .chat-messages { padding-left: 24px; padding-right: 24px; }
+  .elicitation-dock { padding-left: 0; padding-right: 0; }
+  .compose-actions .compose-btn, .compose-divider { display: none; }
+}

@@ -12,8 +12,9 @@ import {
   designerAgent,
   pollyAgent,
   breakthuAgent,
+  elicitationScenarios,
 } from '../data'
-import { TypingIndicator } from './common'
+import { Avatar, TypingIndicator } from './common'
 import MessageRow from './MessageRow'
 import SessionsRail from './SessionsRail'
 import AgentsRail from './AgentsRail'
@@ -21,6 +22,9 @@ import PromptSuggestions from './PromptSuggestions'
 import ChannelThreadRail from './ChannelThreadRail'
 import ChatHeader from './ChatHeader'
 import Compose from './Compose'
+import ElicitationCard from './elicitation/ElicitationCard'
+import ElicitationReview, { ElicitationDock, ElicitationReminder } from './elicitation/ElicitationReview'
+import useElicitation from './elicitation/useElicitation'
 import './ChatView.css'
 
 // Convert a channel post (root + replies) into the message shape MessageRow
@@ -93,7 +97,8 @@ export default function ChatView({
     : 2
   const allChats = [...favorites, ...projectNorthwind, ...chatList]
   const chatEntry = allChats.find((c) => c.contactId === activeChatId)
-  const draft = chatEntry?.draft || ''
+  const prototypeScenario = elicitationScenarios.find(item => item.chatId === activeChatId)
+  const draft = chatEntry?.draft || (!navIntent ? prototypeScenario?.draft : '') || ''
   const parsedDraft = parseDraft(draft)
 
   const isAgent = activeContact.isAgent && !activeContact.isGroup
@@ -101,11 +106,16 @@ export default function ChatView({
   const isGroup = !!activeContact.isGroup
   const channelPosts = isChannel ? channelPostsByContact[activeChatId] || [] : null
   const hasSessions = isAgent && sessions[activeChatId]
+  const demo = useElicitation()
+  const [expandedRequest, setExpandedRequest] = useState(false)
+  const [dockState, setDockState] = useState({ key: null, collapsed: false })
+  const dockRevealPending = useRef(false)
+  const [scenarioEnabled, setScenarioEnabled] = useState(true)
 
   const [extraMessages, setExtraMessages] = useState({})
   const [inputValue, setInputValue] = useState(parsedDraft.text)
   const [composeMention, setComposeMention] = useState(parsedDraft.mention)
-  const [showSessions, setShowSessions] = useState(hasSessions)
+  const [showSessions, setShowSessions] = useState(false)
   const [showAgents, setShowAgents] = useState(false)
   const [selectedRailAgent, setSelectedRailAgent] = useState(null)
   const [agentChatMessages, setAgentChatMessages] = useState({})
@@ -120,6 +130,9 @@ export default function ChatView({
   const [threadRailOpen, setThreadRailOpen] = useState(false)
   const [highlightMessageId, setHighlightMessageId] = useState(null)
   const messagesEndRef = useRef(null)
+  const requestHighlightCleanup = useRef(null)
+
+  useEffect(() => () => requestHighlightCleanup.current?.(), [activeChatId, activeSessionId])
 
   // Reset per-chat ephemeral state when activeChatId changes. Using the
   // render-phase state-adjustment pattern (rather than useEffect) avoids the
@@ -141,14 +154,17 @@ export default function ChatView({
     setThreadRailOpen(false)
     setHighlightMessageId(null)
     const intentMatches = navIntent && navIntent.chatId === activeChatId
+    const historyIntent = intentMatches && (navIntent.highlightMessageId || navIntent.channelThreadPostId)
+    setScenarioEnabled(!historyIntent)
     const intentHasSession = intentMatches && 'sessionId' in navIntent
     if (intentHasSession) {
       setShowSessions(true)
       setActiveSessionId(navIntent.sessionId || null)
     } else {
-      setShowSessions(!!hasSessions)
+      const hasDemo = !historyIntent && elicitationScenarios.some(item => item.chatId === activeChatId)
+      setShowSessions(!hasDemo && !!hasSessions)
       const agentSessionList = sessions[activeChatId]
-      setActiveSessionId(agentSessionList?.length > 0 ? agentSessionList[0].id : null)
+      setActiveSessionId(!historyIntent && !hasDemo && agentSessionList?.length > 0 ? agentSessionList[0].id : null)
     }
     if (intentMatches && navIntent.channelThreadPostId) {
       setChannelThreadPostId(navIntent.channelThreadPostId)
@@ -165,10 +181,13 @@ export default function ChatView({
       if (navIntent.sessionId) setActiveSessionId(navIntent.sessionId)
     }
     if (navIntent.channelThreadPostId) {
+      setScenarioEnabled(false)
       setChannelThreadPostId(navIntent.channelThreadPostId)
       setThreadRailOpen(true)
     }
     if (navIntent.highlightMessageId) {
+      setScenarioEnabled(false)
+      setActiveSessionId(null)
       setHighlightMessageId(navIntent.highlightMessageId)
     }
     clearNavIntent()
@@ -192,7 +211,13 @@ export default function ChatView({
       }
       return
     }
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const scenarioCard = document.querySelector('.chat-messages .elicitation-message')
+    const activeScenario = elicitationScenarios.find(item => item.chatId === activeChatId)
+    if (scenarioCard && !extraMessages[`elicitation-${activeScenario.id}`]?.length) {
+      scenarioCard.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
   }, [extraMessages, activeChatId, activeSessionId, mainTypingAgentId, highlightMessageId])
 
   // Mirror the rail's Jira thread messages back into the source chat's
@@ -213,18 +238,69 @@ export default function ChatView({
   }, [agentChatMessages, jiraGroupSessionId, updateSessionMessages])
 
   const sessionMsgs = activeSessionId && (dynamicSessionMessages[activeSessionId] || sessionMessages[activeSessionId])
-  const displayBaseMessages = sessionMsgs || baseMessages
+  const scenario = scenarioEnabled && !activeSessionId && prototypeScenario
+  const requestScenarios = scenario ? scenario.id === 'jira' ? demo.jiraRequests : [scenario] : []
+  const activeRequestScenario = requestScenarios.at(-1)
+  const activeRequestId = activeRequestScenario?.id
+  const isFollowupRequest = !!activeRequestScenario?.previousRequestId
+  const request = activeRequestScenario && demo.requests[activeRequestId]
+  const hidePrivateRequest = scenario?.isPrivate && demo.sharedView
+  const requestActive = request && ['pending', 'submitting', 'waiting', 'checking', 'failed'].includes(request.phase)
+  const dockedRequest = requestActive && demo.placement === 'docked'
+  const dockKey = `${activeRequestId}:${request?.revision}`
+  const dockCollapsed = dockState.key === dockKey && dockState.collapsed
+  const displayBaseMessages = scenario ? scenario.messages : sessionMsgs || baseMessages
   // Per-session bucket for in-canvas messages so switching to a new pending
   // session starts with a blank canvas instead of inheriting the previous
   // session's messages. Non-session chats fall back to the chat id.
-  const canvasKey = activeSessionId || activeChatId
-  const messages = [...displayBaseMessages, ...(extraMessages[canvasKey] || [])]
+  const canvasKey = scenario ? `elicitation-${scenario.id}` : activeSessionId || activeChatId
+  const resultMessages = request?.result && !hidePrivateRequest ? [{
+    id: `${scenario.id}-result`,
+    senderId: scenario.agentId,
+    text: scenario.result,
+    time: 'Just now',
+    isPrivate: scenario.isPrivate,
+  }] : []
+  const messages = [...displayBaseMessages, ...resultMessages, ...(extraMessages[canvasKey] || [])]
   // Messages with `replies` arrays power the threads list/detail view in
   // group chats. Channels use channelPosts for the same purpose.
   const groupThreadablePosts = isGroup ? messages.filter((m) => m.replies?.length > 0) : []
 
   const activeSession = hasSessions && sessions[activeChatId]?.find((s) => s.id === activeSessionId)
   const sourceChat = activeSession?.sourceChatId ? contacts.find((c) => c.id === activeSession.sourceChatId) : null
+
+  useEffect(() => {
+    dockRevealPending.current = false
+    if (!dockedRequest || hidePrivateRequest) return
+    const anchor = document.getElementById(`elicitation-anchor-${activeRequestId}`)
+    if (!anchor) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        dockRevealPending.current = false
+      } else if (!dockRevealPending.current) {
+        requestHighlightCleanup.current?.()
+        const card = document.getElementById(`elicitation-${activeRequestId}`)
+        if (card?.contains(document.activeElement)) {
+          document.getElementById(`elicitation-dock-toggle-${activeRequestId}`)?.focus({ preventScroll: true })
+        }
+        setDockState({ key: dockKey, collapsed: true })
+      }
+    }, { root: anchor.closest('.chat-messages'), threshold: 0 })
+    observer.observe(anchor)
+    return () => observer.disconnect()
+  }, [activeRequestId, dockKey, dockedRequest, hidePrivateRequest])
+
+  useEffect(() => {
+    requestHighlightCleanup.current?.()
+    if (!isFollowupRequest) return
+    const element = document.getElementById(`elicitation-${activeRequestId}`)
+    const target = dockedRequest
+      ? document.getElementById(`elicitation-anchor-${activeRequestId}`)
+      : element?.closest('.elicitation-message')
+    if (dockedRequest) dockRevealPending.current = true
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    element?.focus({ preventScroll: true })
+  }, [activeRequestId, dockedRequest, isFollowupRequest])
 
   const { agentsInConversation, recommendedAgents } = (() => {
     if (activeChatId === 11) {
@@ -529,6 +605,79 @@ export default function ChatView({
 
   const agentSuggestions = isAgent ? promptSuggestions[activeChatId] : null
   const showPromptSuggestions = !!agentSuggestions && messages.length === 0 && mainTypingAgentId !== activeChatId
+  const restartScenario = () => {
+    requestHighlightCleanup.current?.()
+    demo.dispatch({ id: scenario.id, type: 'restart' })
+    setExtraMessages(previous => ({ ...previous, [canvasKey]: [] }))
+    setInputValue(scenario.draft)
+    setComposeMention(null)
+    setExpandedRequest(false)
+  }
+  const viewRequest = () => {
+    requestHighlightCleanup.current?.()
+    const element = document.getElementById(`elicitation-${activeRequestId}`)
+    const message = dockedRequest
+      ? document.getElementById(`elicitation-anchor-${activeRequestId}`)
+      : element?.closest('.elicitation-message')
+    const scroller = message?.closest('.chat-messages')
+    if (!element || !message || !scroller) return
+
+    if (dockedRequest) {
+      dockRevealPending.current = true
+      setDockState({ key: dockKey, collapsed: false })
+    }
+    let settleTimer
+    let highlightTimer
+    const flash = () => {
+      scroller.removeEventListener('scroll', scheduleFlash)
+      if (!element.isConnected) return
+      dockRevealPending.current = false
+      element.classList.add('elicitation-card-highlight')
+      highlightTimer = setTimeout(() => element.classList.remove('elicitation-card-highlight'), 1000)
+    }
+    const scheduleFlash = () => {
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(flash, 150)
+    }
+    requestHighlightCleanup.current = () => {
+      clearTimeout(settleTimer)
+      clearTimeout(highlightTimer)
+      cancelAnimationFrame(scrollFrame)
+      scroller.removeEventListener('scroll', scheduleFlash)
+      element.classList.remove('elicitation-card-highlight')
+    }
+    const scrollFrame = requestAnimationFrame(() => {
+      if (!element.isConnected) return
+      if (dockedRequest) element.closest('.elicitation-dock').scrollTop = 0
+      scroller.addEventListener('scroll', scheduleFlash, { passive: true })
+      message.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      element.focus({ preventScroll: true })
+      scheduleFlash()
+    })
+  }
+  const requestAgent = scenario && contacts.find(contact => contact.id === scenario.agentId)
+  const requestMessage = scenario && scenario.messages.find(message => message.elicitationId === scenario.id)
+  const renderRequest = (requestScenario = activeRequestScenario) => (
+    <div className="message-row elicitation-message" data-message-id={`${requestMessage.id}-${requestScenario.id}`}>
+      <div className="message-avatar-col">
+        <Avatar contact={requestAgent} size={32} />
+      </div>
+      <div className="elicitation-message-content">
+        <div className="message-meta">
+          <span className="message-sender-name">{requestAgent.name}</span>
+          <span className="message-timestamp">{requestScenario.previousRequestId ? 'Just now' : requestMessage.time}</span>
+        </div>
+        <ElicitationCard
+          scenario={requestScenario}
+          request={demo.requests[requestScenario.id]}
+          dispatch={demo.dispatch}
+          fieldStyle={demo.fieldStyle}
+          expanded={expandedRequest}
+          onExpand={scenario.mode === 'form' && !dockedRequest ? () => setExpandedRequest(value => !value) : undefined}
+        />
+      </div>
+    </div>
+  )
 
   return (
     <div className="chat-view">
@@ -552,6 +701,25 @@ export default function ChatView({
           }}
         />
 
+        <ElicitationReview
+          scenario={scenario}
+          requestScenario={activeRequestScenario}
+          demo={demo}
+          onSelect={chatId => {
+            if (!inputValue && !composeMention) {
+              setInputValue(elicitationScenarios.find(item => item.chatId === chatId).draft)
+            }
+            setScenarioEnabled(true)
+            setActiveSessionId(null)
+            setShowSessions(false)
+            onSelectChat(chatId)
+          }}
+          onRestart={restartScenario}
+          onJiraFlowChange={value => {
+            demo.setJiraFlow(value)
+            restartScenario()
+          }}
+        />
         <div className="chat-messages">
           {isChannel ? (
             <div className="messages-container messages-container-channel">
@@ -594,6 +762,19 @@ export default function ChatView({
                 </div>
               )}
               {messages.map((msg) => {
+                if (msg.elicitationId) {
+                  if (hidePrivateRequest) return null
+                  return requestScenarios.map(requestScenario => (
+                    <div className={`elicitation-timeline-item ${expandedRequest ? 'elicitation-timeline-item-expanded' : ''}`} key={requestScenario.id}>
+                      {dockedRequest && requestScenario.id === activeRequestId ? (
+                        <div className="elicitation-anchor" id={`elicitation-anchor-${requestScenario.id}`}>
+                          <span>{scenario.mode === 'url' ? 'GitHub' : 'Jira'} is waiting for your input.</span>
+                          <button type="button" onClick={viewRequest}>View request below</button>
+                        </div>
+                      ) : renderRequest(requestScenario)}
+                    </div>
+                  ))
+                }
                 const isThreaded = isGroup && msg.replies?.length > 0
                 return (
                   <MessageRow
@@ -618,6 +799,24 @@ export default function ChatView({
         </div>
 
         <div className="chat-compose-area">
+          {scenario && !hidePrivateRequest && requestActive && !dockedRequest && (
+            <ElicitationReminder key={activeRequestId} scenario={activeRequestScenario} onView={viewRequest} />
+          )}
+          {scenario && !hidePrivateRequest && dockedRequest && (
+            <ElicitationDock
+              scenario={activeRequestScenario}
+              collapsed={dockCollapsed}
+              onToggle={() => {
+                if (dockCollapsed) {
+                  viewRequest()
+                } else {
+                  requestHighlightCleanup.current?.()
+                  dockRevealPending.current = false
+                  setDockState({ key: dockKey, collapsed: true })
+                }
+              }}
+            >{renderRequest()}</ElicitationDock>
+          )}
           {mainTypingAgentId === activeChatId && (
             <TypingIndicator
               contact={activeContact}

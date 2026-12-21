@@ -1,0 +1,129 @@
+.elicitation-card {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border: 1px solid #d1d1d1;
+  border-left: 3px solid #5b5fc7;
+  border-radius: 8px;
+  color: #242424;
+  font-size: 14px;
+  box-shadow: 0 2px 6px #00000006;
+  overflow: hidden;
+}
+
+.elicitation-card-awaiting {
+  border: 1px dashed #b3b3b3;
+  border-radius: 12px;
+  background: #f5f5f5;
+  box-shadow: none;
+}
+
+.elicitation-card-awaiting .elicitation-content { background: transparent; border-top-color: #e1e1e1; }
+
+.elicitation-card:focus-visible,
+.elicitation-card :focus-visible,
+.elicitation-review :focus-visible,
+.elicitation-browser :focus-visible {
+  outline: 2px solid #5b5fc7;
+  outline-offset: 3px;
+}
+
+.elicitation-card.elicitation-card-highlight {
+  outline: 1px solid #d9898b;
+  outline-offset: 2px;
+  animation: elicitation-request-flash 1s ease-out;
+}
+
+@keyframes elicitation-request-flash {
+  0%, 60% { background-color: #fdf0f0; border-color: #d9898b; }
+}
+
+.elicitation-host-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 2px;
+}
+
+.elicitation-identity { flex: 1; min-width: 0; }
+.elicitation-server { color: #616161; font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
+.elicitation-close { width: 32px; height: 32px; align-self: flex-start; }
+.elicitation-status { display: flex; align-items: flex-start; gap: 8px; padding: 0 16px 12px; color: #5b5fc7; font-size: 12px; font-weight: 600; line-height: 20px; }
+.elicitation-status svg { flex-shrink: 0; margin-top: 2px; }
+.elicitation-status-pending { padding: 0 16px 12px; color: #464aa0; font-size: 13px; }
+.elicitation-status-error, .elicitation-field-error { color: #a4262c; }
+.elicitation-privacy .private-disclaimer { align-items: center; gap: 6px; color: #707070; font-size: 13px; font-weight: 400; line-height: 20px; }
+.elicitation-privacy .private-disclaimer svg { width: 14px; height: 14px; flex-shrink: 0; }
+.elicitation-content { padding: 16px; border-top: 1px solid #e8e8e8; }
+.elicitation-source-label { font-size: 11px; color: #616161; }
+.elicitation-question { margin: 4px 0 18px; line-height: 20px; }
+.elicitation-card fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
+.elicitation-field { display: grid; gap: 5px; }
+.elicitation-field label { font-weight: 600; font-size: 13px; }
+.elicitation-required { color: #a4262c; }
+.elicitation-field select { width: 100%; min-height: 36px; border: 1px solid #8a8a8a; border-bottom: 2px solid #616161; border-radius: 4px; background: #fff; padding: 6px 10px; color: #242424; font: inherit; }
+.elicitation-field select[aria-invalid="true"] { border-color: #a4262c; }
+.elicitation-card .elicitation-choice-field { display: block; min-width: 0; }
+.elicitation-choice-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.elicitation-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.elicitation-choices-radio { flex-direction: column; align-items: flex-start; gap: 4px; }
+.elicitation-field .elicitation-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; max-width: 100%; font-size: 13px; font-weight: 400; cursor: pointer; }
+.elicitation-choice span { min-width: 0; overflow-wrap: anywhere; }
+.elicitation-choice input[type="radio"] { accent-color: #5b5fc7; flex-shrink: 0; margin: 0; }
+.elicitation-field .elicitation-choice-chip { position: relative; padding: 6px 12px; border: 1px solid #d1d1d1; border-radius: 18px; background: #fff; overflow-wrap: anywhere; }
+.elicitation-choice-chip svg { flex-shrink: 0; visibility: hidden; }
+.elicitation-choice-chip:has(input:checked) { background: #e8ebfa; border-color: #5b5fc7; color: #464aa0; }
+.elicitation-choice-chip:has(input:checked) svg { visibility: visible; }
+.elicitation-choice-chip:has(input:focus-visible) { outline: 2px solid #5b5fc7; outline-offset: 3px; }
+.elicitation-choice-field[aria-invalid="true"] .elicitation-choice-chip { border-color: #a4262c; }
+.elicitation-choice:has(input:disabled) { opacity: .6; cursor: wait; }
+.elicitation-help, .elicitation-field-error, .elicitation-notice { font-size: 12px; line-height: 18px; }
+.elicitation-help { color: #616161; }
+.elicitation-controls { border-top: 1px solid #e8e8e8; margin-top: 20px; padding-top: 12px; }
+.elicitation-controls > span { display: block; font-size: 11px; color: #616161; margin-bottom: 12px; }
+.elicitation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.elicitation-primary, .elicitation-secondary { font: inherit; font-size: 13px; font-weight: 600; border-radius: 4px; padding: 7px 16px; min-height: 34px; cursor: pointer; }
+.elicitation-primary { background: #5b5fc7; border: 1px solid #5b5fc7; color: #fff; }
+.elicitation-primary:hover:not(:disabled) { background: #4f52b2; }
+.elicitation-secondary { background: #fff; border: 1px solid #d1d1d1; color: #242424; }
+.elicitation-secondary:hover:not(:disabled) { background: #f5f5f5; }
+.elicitation-primary:disabled, .elicitation-secondary:disabled { opacity: .6; cursor: wait; }
+.elicitation-link { border: 0; padding: 4px 0; font: inherit; font-size: 12px; color: #5b5fc7; background: transparent; cursor: pointer; text-align: left; }
+.elicitation-link:hover { text-decoration: underline; }
+.elicitation-link:disabled { color: #616161; cursor: wait; }
+.elicitation-receipt { padding: 0 16px 14px; color: #616161; font-size: 12px; display: grid; gap: 8px; }
+.elicitation-compact { border-left-color: #bdbdbd; box-shadow: none; }
+.elicitation-destination { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 4px; padding: 12px; }
+.elicitation-url { font-size: 12px; color: #616161; overflow-wrap: anywhere; line-height: 20px; user-select: text; }
+.elicitation-url strong { color: #242424; font-weight: 700; }
+.elicitation-demo-note { font-size: 11px; color: #616161; margin: 12px 0; }
+.elicitation-notice { padding: 10px 12px; border-left: 2px solid #5b5fc7; background: #f5f5f5; }
+.elicitation-progress { border: 2px solid #dcdcf0; border-top-color: #5b5fc7; width: 12px; height: 12px; border-radius: 50%; animation: elicitation-spin 1s linear infinite; }
+@keyframes elicitation-spin { to { transform: rotate(360deg); } }
+.elicitation-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.elicitation-browser { padding: 0; border: 1px solid #d1d1d1; border-radius: 10px; max-width: 500px; width: calc(100% - 32px); max-height: 85vh; color: #242424; box-shadow: 0 16px 60px #0003; }
+.elicitation-browser::backdrop { background: #0006; }
+.elicitation-browser-bar { padding: 12px 20px; background: #ebebeb; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.elicitation-browser-bar span { margin-left: auto; color: #616161; font-size: 10px; }
+.elicitation-browser-body { padding: 28px; }
+.elicitation-browser h2 { font-size: 22px; margin: 16px 0 8px; }
+.elicitation-browser p { font-size: 13px; line-height: 20px; }
+.elicitation-browser .elicitation-actions { margin-top: 24px; }
+@media (prefers-reduced-motion: reduce) {
+  .elicitation-progress { animation: none; }
+  .elicitation-card.elicitation-card-highlight { animation: none; background-color: #fdf0f0; border-color: #d9898b; }
+}
+@media (forced-colors: active) {
+  .elicitation-card, .elicitation-card-awaiting, .elicitation-field select { border-color: CanvasText; }
+  .elicitation-card.elicitation-card-highlight { animation: none; outline-color: Highlight; }
+  .elicitation-choice-chip:has(input:checked) { border-color: Highlight; outline: 1px solid Highlight; }
+  .elicitation-primary { border-color: ButtonText; }
+}
+@media (max-width: 700px) {
+  .elicitation-content { padding: 12px 16px; }
+  .elicitation-question { margin-bottom: 12px; }
+  .elicitation-card fieldset { gap: 12px; }
+  .elicitation-controls { margin-top: 14px; padding-top: 10px; }
+  .elicitation-primary, .elicitation-secondary, .elicitation-close { min-height: 44px; }
+  .elicitation-field .elicitation-choice { min-height: 44px; }
+}

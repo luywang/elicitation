@@ -49,6 +49,7 @@ export const contacts = [
   { id: 31, name: 'Figma', initials: null, color: '#FFFFFF', status: null, isAgent: true, logo: 'figma', avatar: `${base}avatars/figma.png`, logoInset: true, description: 'Design files and component libraries' },
   { id: 32, name: 'Cowork', initials: null, color: '#FFFFFF', status: null, isAgent: true, logo: 'cowork', avatar: `${base}avatars/cowork.png`, logoInset: true, description: 'Async collaboration and document workflows' },
   { id: 33, name: 'AC Test', initials: 'AC', color: '#5B5FC7', status: null, isGroup: true, memberCount: 5 },
+  { id: 34, name: 'GitHub', initials: 'GH', logo: 'github', color: '#242424', status: null, isAgent: true, description: 'Pull requests and repository workflows' },
 ]
 
 // Teams the user belongs to. Each team has a list of channels (by contact id,
@@ -85,6 +86,9 @@ export const teams = [
 ]
 
 export const favorites = [
+  { contactId: 4 },
+  { contactId: 34 },
+  { contactId: 16 },
   { contactId: 1 },
   { contactId: 12 },
   { contactId: 15 },

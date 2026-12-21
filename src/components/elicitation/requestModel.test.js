@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { elicitationScenarios, jiraSequentialRequests } from '../../data/elicitation.js'
+import { newRequest, transitionRequest, transitionRequests, validateValues } from './requestModel.js'
+
+const form = {
+  mode: 'form',
+  schema: {
+    required: ['project', 'priority'],
+    properties: {
+      project: { title: 'Project', type: 'string', enum: ['Agents Platform v2', 'Conversational AI'] },
+      priority: { title: 'Priority', type: 'string', enum: ['Low', 'Medium', 'High'], default: 'Medium' },
+    },
+  },
+}
+const url = { mode: 'url' }
+const step = (state, type, scenario = form, rest = {}) => transitionRequest(state, { type, ...rest }, scenario)
+
+test('required and enum validation prevents submission and preserves editable values', () => {
+  const pending = newRequest(form)
+  const invalid = step(pending, 'submit')
+  assert.equal(invalid.phase, 'pending')
+  assert.equal(invalid.submittedSummary, '')
+  assert.equal(invalid.errors.project, 'Choose project to continue.')
+  assert.equal(invalid.values.priority, 'Medium')
+  assert.ok(validateValues(form.schema, { project: 'Unknown', priority: 'High' }).project)
+  const edited = step(invalid, 'edit', form, { key: 'project', value: 'Agents Platform v2' })
+  assert.equal(edited.errors.project, undefined)
+  assert.equal(step(edited, 'submit').phase, 'submitting')
+})
+
+test('accepted forms summarize submitted choices while clearing editable values before task completion', () => {
+  let state = step(newRequest(form), 'edit', form, { key: 'project', value: 'Agents Platform v2' })
+  state = step(state, 'submit')
+  assert.equal(state.submittedSummary, '')
+  assert.equal(step(state, 'submit'), state)
+  state = step(state, 'settle', form, { revision: state.revision })
+  assert.equal(state.phase, 'resuming')
+  assert.equal(state.result, false)
+  assert.deepEqual(state.values, {})
+  assert.equal(state.submittedSummary, 'Project: Agents Platform v2, Priority: Medium')
+  state = step(state, 'finish', form, { revision: state.revision })
+  assert.equal(state.phase, 'completed')
+  assert.equal(state.result, true)
+  assert.equal(state.submittedSummary, 'Project: Agents Platform v2, Priority: Medium')
+})
+
+test('URL consent alone cannot complete a request; server check must follow connection', () => {
+  let state = step(newRequest(url), 'consent', url)
+  assert.equal(state.phase, 'waiting')
+  assert.equal(state.result, false)
+  state = step(state, 'return', url)
+  state = step(state, 'check', url)
+  state = step(state, 'settle', url, { revision: state.revision })
+  assert.equal(state.phase, 'waiting')
+  assert.match(state.notice, /not confirmed/)
+  state = step(state, 'connect', url)
+  assert.equal(state.phase, 'waiting')
+  state = step(state, 'check', url)
+  state = step(state, 'settle', url, { revision: state.revision })
+  assert.equal(state.phase, 'resuming')
+  assert.equal(state.submittedSummary, '')
+})
+
+test('decline, cancel and expiry remain distinct and discard drafts', () => {
+  for (const [action, phase] of [['decline', 'declined'], ['cancel', 'canceled'], ['expire', 'expired']]) {
+    const state = step(newRequest(form), action)
+    assert.equal(state.phase, phase)
+    assert.deepEqual(state.values, {})
+    assert.equal(state.submittedSummary, '')
+    assert.equal(step(state, 'submit'), state)
+  }
+})
+
+test('failed form entries survive retry and URL retries restore the waiting state', () => {
+  let state = step(newRequest(form), 'edit', form, { key: 'project', value: 'Conversational AI' })
+  state = step(step(state, 'fail'), 'retry')
+  assert.equal(state.phase, 'pending')
+  assert.equal(state.values.project, 'Conversational AI')
+  const waiting = step(newRequest(url), 'consent', url)
+  assert.equal(step(step(waiting, 'fail', url), 'retry', url).phase, 'waiting')
+})
+
+test('stale server responses cannot resolve restarted requests', () => {
+  const restarted = step(newRequest(form), 'restart')
+  assert.equal(restarted.revision, 1)
+  assert.equal(step(restarted, 'settle', form, { revision: 0 }), restarted)
+  assert.equal(step(restarted, 'finish', form, { revision: 0 }), restarted)
+})
+
+const requestScenarios = [...elicitationScenarios, ...jiraSequentialRequests]
+const initialRequests = () => Object.fromEntries(requestScenarios.map(scenario => [scenario.id, newRequest(scenario)]))
+const act = (requests, id, type, rest = {}) => transitionRequests(requests, { id, type, ...rest }, requestScenarios)
+
+function acceptProject(requests) {
+  requests = act(requests, 'jira-project', 'edit', { key: 'project', value: 'Agents Platform v2' })
+  requests = act(requests, 'jira-project', 'submit')
+  return act(requests, 'jira-project', 'settle', { revision: requests['jira-project'].revision })
+}
+
+test('sequential requests validate and accept Project separately before Priority can respond', () => {
+  let requests = initialRequests()
+  assert.equal(act(requests, 'jira-priority', 'submit'), requests)
+  requests = act(requests, 'jira-project', 'submit')
+  assert.equal(requests['jira-project'].phase, 'pending')
+  assert.ok(requests['jira-project'].errors.project)
+  assert.equal(requests['jira-project'].errors.priority, undefined)
+  requests = acceptProject(requests)
+  assert.equal(requests['jira-project'].phase, 'completed')
+  assert.deepEqual(requests['jira-project'].values, {})
+  assert.equal(requests['jira-project'].submittedSummary, 'Project: Agents Platform v2')
+  assert.equal(requests['jira-project'].result, false)
+  assert.equal(requests['jira-priority'].phase, 'pending')
+  assert.deepEqual(requests['jira-priority'].values, { priority: 'Medium' })
+  assert.equal(requests['jira-priority'].submittedSummary, '')
+  requests = act(requests, 'jira-priority', 'submit')
+  requests = act(requests, 'jira-priority', 'settle', { revision: 0 })
+  assert.equal(requests['jira-priority'].phase, 'resuming')
+  assert.equal(requests['jira-priority'].result, false)
+  requests = act(requests, 'jira-priority', 'finish', { revision: 0 })
+  assert.equal(requests['jira-priority'].result, true)
+  assert.deepEqual(requests['jira-priority'].values, {})
+  assert.equal(requests['jira-priority'].submittedSummary, 'Priority: Medium')
+})
+
+test('declining, canceling or expiring either sequential request cannot complete the task', () => {
+  for (const action of ['decline', 'cancel', 'expire']) {
+    const stoppedAtProject = act(initialRequests(), 'jira-project', action)
+    assert.equal(act(stoppedAtProject, 'jira-priority', 'submit'), stoppedAtProject)
+    assert.equal(stoppedAtProject['jira-project'].result, false)
+    let stoppedAtPriority = act(acceptProject(initialRequests()), 'jira-priority', action)
+    stoppedAtPriority = act(stoppedAtPriority, 'jira-priority', 'finish', { revision: 0 })
+    assert.equal(stoppedAtPriority['jira-project'].phase, 'completed')
+    assert.equal(stoppedAtPriority['jira-priority'].result, false)
+    assert.deepEqual(stoppedAtPriority['jira-priority'].values, {})
+  }
+})
+
+test('retrying Priority preserves its value without reopening the accepted Project request', () => {
+  let requests = acceptProject(initialRequests())
+  requests = act(requests, 'jira-priority', 'edit', { key: 'priority', value: 'High' })
+  requests = act(requests, 'jira-priority', 'fail')
+  requests = act(requests, 'jira-priority', 'retry')
+  assert.equal(requests['jira-priority'].values.priority, 'High')
+  assert.equal(requests['jira-project'].phase, 'completed')
+  assert.equal(act(requests, 'jira-project', 'submit')['jira-project'], requests['jira-project'])
+  requests = act(requests, 'jira-priority', 'submit')
+  requests = act(requests, 'jira-priority', 'settle', { revision: requests['jira-priority'].revision })
+  assert.equal(requests['jira-priority'].submittedSummary, 'Priority: High')
+})
+
+test('Jira demo reset clears both request variants and rejects stale completions without resetting GitHub', () => {
+  let requests = acceptProject(initialRequests())
+  requests = act(requests, 'jira-priority', 'submit')
+  requests = act(requests, 'github', 'consent')
+  const github = requests.github
+  requests = act(requests, 'jira', 'restart')
+  for (const id of ['jira', 'jira-project', 'jira-priority']) {
+    assert.equal(requests[id].phase, 'pending')
+    assert.equal(requests[id].revision, 1)
+    assert.equal(requests[id].result, false)
+    assert.equal(requests[id].submittedSummary, '')
+  }
+  assert.equal(requests['jira-project'].values.project, '')
+  assert.equal(requests['jira-priority'].values.priority, 'Medium')
+  const resetPriority = requests['jira-priority']
+  requests = acceptProject(requests)
+  requests = act(requests, 'jira-priority', 'settle', { revision: 0 })
+  requests = act(requests, 'jira-priority', 'finish', { revision: 0 })
+  assert.equal(requests['jira-priority'], resetPriority)
+  assert.equal(requests.github, github)
+})
