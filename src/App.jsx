@@ -125,7 +125,7 @@ export default function App() {
           <p><strong>GitHub connection.</strong> Review the destination, consent, and finish a simulated website step. Opening the website alone is not success.</p>
           <p><strong>Private group request.</strong> Respond privately while the team keeps chatting. Compare your view with shared history.</p>
           <h3 className="fre-section-title">Compare the experience</h3>
-          <p>Use Review controls to switch between inline and docked requests, simulate failure or expiry, and restart a scenario. Switching chats preserves pending requests and entered values.</p>
+          <p>Use Review controls to compare inline, docked and experimental compose-overlay requests, simulate failure or expiry, and restart a scenario. Switching chats preserves pending requests and entered values.</p>
           <p className="fre-modal-footnote">Interactive mock only. No real accounts, tickets, pull requests or MCP servers. Reloading resets the demo.</p>
         </FreModal>
       )}

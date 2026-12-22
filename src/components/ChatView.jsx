@@ -13,6 +13,7 @@ import {
   pollyAgent,
   breakthuAgent,
   elicitationScenarios,
+  jiraSequentialRequests,
 } from '../data'
 import { Avatar, TypingIndicator } from './common'
 import MessageRow from './MessageRow'
@@ -110,6 +111,7 @@ export default function ChatView({
   const [expandedRequest, setExpandedRequest] = useState(false)
   const [dockState, setDockState] = useState({ key: null, collapsed: false })
   const dockRevealPending = useRef(false)
+  const overlayWasActive = useRef(false)
   const [scenarioEnabled, setScenarioEnabled] = useState(true)
 
   const [extraMessages, setExtraMessages] = useState({})
@@ -247,6 +249,8 @@ export default function ChatView({
   const hidePrivateRequest = scenario?.isPrivate && demo.sharedView
   const requestActive = request && ['pending', 'submitting', 'waiting', 'checking', 'failed'].includes(request.phase)
   const dockedRequest = requestActive && demo.placement === 'docked'
+  const overlayRequest = !!(requestActive && demo.placement === 'overlay' && !hidePrivateRequest)
+  const pinnedRequest = dockedRequest || overlayRequest
   const dockKey = `${activeRequestId}:${request?.revision}`
   const dockCollapsed = dockState.key === dockKey && dockState.collapsed
   const displayBaseMessages = scenario ? scenario.messages : sessionMsgs || baseMessages
@@ -281,7 +285,7 @@ export default function ChatView({
         requestHighlightCleanup.current?.()
         const card = document.getElementById(`elicitation-${activeRequestId}`)
         if (card?.contains(document.activeElement)) {
-          document.getElementById(`elicitation-dock-toggle-${activeRequestId}`)?.focus({ preventScroll: true })
+          document.querySelector('.chat-compose-area .compose-input')?.focus({ preventScroll: true })
         }
         setDockState({ key: dockKey, collapsed: true })
       }
@@ -291,8 +295,20 @@ export default function ChatView({
   }, [activeRequestId, dockKey, dockedRequest, hidePrivateRequest])
 
   useEffect(() => {
+    if (overlayRequest) {
+      document.getElementById(`elicitation-${activeRequestId}`)?.focus({ preventScroll: true })
+    } else if (overlayWasActive.current) {
+      const focused = document.activeElement
+      if (focused === document.body || focused?.closest('.elicitation-card')) {
+        document.querySelector('.chat-compose-area .compose-input')?.focus({ preventScroll: true })
+      }
+    }
+    overlayWasActive.current = overlayRequest
+  }, [overlayRequest, activeRequestId, dockKey])
+
+  useEffect(() => {
     requestHighlightCleanup.current?.()
-    if (!isFollowupRequest) return
+    if (!isFollowupRequest || demo.placement === 'overlay') return
     const element = document.getElementById(`elicitation-${activeRequestId}`)
     const target = dockedRequest
       ? document.getElementById(`elicitation-anchor-${activeRequestId}`)
@@ -300,7 +316,7 @@ export default function ChatView({
     if (dockedRequest) dockRevealPending.current = true
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     element?.focus({ preventScroll: true })
-  }, [activeRequestId, dockedRequest, isFollowupRequest])
+  }, [activeRequestId, dockedRequest, isFollowupRequest, demo.placement])
 
   const { agentsInConversation, recommendedAgents } = (() => {
     if (activeChatId === 11) {
@@ -523,6 +539,10 @@ export default function ChatView({
   }
 
   const handleSend = () => {
+    if (overlayRequest) {
+      document.getElementById(`elicitation-${activeRequestId}`)?.focus({ preventScroll: true })
+      return
+    }
     if (!composeMention && !inputValue.trim()) return
 
     const chatId = activeChatId
@@ -616,7 +636,7 @@ export default function ChatView({
   const viewRequest = () => {
     requestHighlightCleanup.current?.()
     const element = document.getElementById(`elicitation-${activeRequestId}`)
-    const message = dockedRequest
+    const message = pinnedRequest
       ? document.getElementById(`elicitation-anchor-${activeRequestId}`)
       : element?.closest('.elicitation-message')
     const scroller = message?.closest('.chat-messages')
@@ -648,7 +668,7 @@ export default function ChatView({
     }
     const scrollFrame = requestAnimationFrame(() => {
       if (!element.isConnected) return
-      if (dockedRequest) element.closest('.elicitation-dock').scrollTop = 0
+      if (pinnedRequest) element.scrollTop = 0
       scroller.addEventListener('scroll', scheduleFlash, { passive: true })
       message.scrollIntoView({ behavior: 'smooth', block: 'center' })
       element.focus({ preventScroll: true })
@@ -657,27 +677,41 @@ export default function ChatView({
   }
   const requestAgent = scenario && contacts.find(contact => contact.id === scenario.agentId)
   const requestMessage = scenario && scenario.messages.find(message => message.elicitationId === scenario.id)
-  const renderRequest = (requestScenario = activeRequestScenario) => (
-    <div className="message-row elicitation-message" data-message-id={`${requestMessage.id}-${requestScenario.id}`}>
-      <div className="message-avatar-col">
-        <Avatar contact={requestAgent} size={32} />
-      </div>
-      <div className="elicitation-message-content">
-        <div className="message-meta">
-          <span className="message-sender-name">{requestAgent.name}</span>
-          <span className="message-timestamp">{requestScenario.previousRequestId ? 'Just now' : requestMessage.time}</span>
+  const renderRequest = (requestScenario = activeRequestScenario, presentation = 'message') => {
+    const isPanel = presentation === 'panel'
+    const card = (
+      <ElicitationCard
+        scenario={requestScenario}
+        request={demo.requests[requestScenario.id]}
+        dispatch={demo.dispatch}
+        fieldStyle={demo.fieldStyle}
+        showSender={isPanel}
+        sequence={requestScenario.parentId ? {
+          index: jiraSequentialRequests.findIndex(item => item.id === requestScenario.id),
+          total: jiraSequentialRequests.length,
+          previousSummary: demo.requests[requestScenario.previousRequestId]?.submittedSummary,
+        } : undefined}
+        autoFocus={demo.placement !== 'overlay' || (overlayRequest && requestScenario.id === activeRequestId)}
+        expanded={expandedRequest}
+        onExpand={scenario.mode === 'form' && !pinnedRequest ? () => setExpandedRequest(value => !value) : undefined}
+      />
+    )
+    if (isPanel) return <div className="elicitation-panel">{card}</div>
+    return (
+      <div className="message-row elicitation-message" data-message-id={`${requestMessage.id}-${requestScenario.id}`}>
+        <div className="message-avatar-col">
+          <Avatar contact={requestAgent} size={32} />
         </div>
-        <ElicitationCard
-          scenario={requestScenario}
-          request={demo.requests[requestScenario.id]}
-          dispatch={demo.dispatch}
-          fieldStyle={demo.fieldStyle}
-          expanded={expandedRequest}
-          onExpand={scenario.mode === 'form' && !dockedRequest ? () => setExpandedRequest(value => !value) : undefined}
-        />
+        <div className="elicitation-message-content">
+          <div className="message-meta">
+            <span className="message-sender-name">{requestAgent.name}</span>
+            <span className="message-timestamp">{requestScenario.previousRequestId ? 'Just now' : requestMessage.time}</span>
+          </div>
+          {card}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   return (
     <div className="chat-view">
@@ -766,7 +800,7 @@ export default function ChatView({
                   if (hidePrivateRequest) return null
                   return requestScenarios.map(requestScenario => (
                     <div className={`elicitation-timeline-item ${expandedRequest ? 'elicitation-timeline-item-expanded' : ''}`} key={requestScenario.id}>
-                      {dockedRequest && requestScenario.id === activeRequestId ? (
+                      {pinnedRequest && requestScenario.id === activeRequestId ? (
                         <div className="elicitation-anchor" id={`elicitation-anchor-${requestScenario.id}`}>
                           <span>{scenario.mode === 'url' ? 'GitHub' : 'Jira'} is waiting for your input.</span>
                           <button type="button" onClick={viewRequest}>View request below</button>
@@ -799,38 +833,39 @@ export default function ChatView({
         </div>
 
         <div className="chat-compose-area">
-          {scenario && !hidePrivateRequest && requestActive && !dockedRequest && (
+          {scenario && !hidePrivateRequest && requestActive && !pinnedRequest && (
             <ElicitationReminder key={activeRequestId} scenario={activeRequestScenario} onView={viewRequest} />
           )}
           {scenario && !hidePrivateRequest && dockedRequest && (
             <ElicitationDock
               scenario={activeRequestScenario}
               collapsed={dockCollapsed}
-              onToggle={() => {
-                if (dockCollapsed) {
-                  viewRequest()
-                } else {
-                  requestHighlightCleanup.current?.()
-                  dockRevealPending.current = false
-                  setDockState({ key: dockKey, collapsed: true })
-                }
-              }}
-            >{renderRequest()}</ElicitationDock>
+              onView={viewRequest}
+            >{renderRequest(activeRequestScenario, 'panel')}</ElicitationDock>
           )}
-          {mainTypingAgentId === activeChatId && (
+          {mainTypingAgentId === activeChatId && !overlayRequest && (
             <TypingIndicator
               contact={activeContact}
               className="chat-compose-typing"
             />
           )}
-          <Compose
-            value={inputValue}
-            mention={composeMention}
-            onChange={setInputValue}
-            onClearMention={() => setComposeMention(null)}
-            onSend={handleSend}
-            isChannel={isChannel}
-          />
+          <div className={overlayRequest ? 'elicitation-compose-slot elicitation-compose-blocked' : 'elicitation-compose-slot'}>
+            <div className="elicitation-compose-content" inert={overlayRequest} aria-hidden={overlayRequest || undefined}>
+              <Compose
+                value={inputValue}
+                mention={composeMention}
+                onChange={setInputValue}
+                onClearMention={() => setComposeMention(null)}
+                onSend={handleSend}
+                isChannel={isChannel}
+              />
+            </div>
+            {overlayRequest && (
+              <div className="elicitation-overlay" role="region" aria-label="Request overlaying message composer">
+                {renderRequest(activeRequestScenario, 'panel')}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

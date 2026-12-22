@@ -104,6 +104,8 @@ next steps
 
 end of sample update - the pending agent request still needs a separate response.`
 
+const issueFieldOptions = { project: ['Agents Platform v2', 'Conversational AI'] }
+
 const issueSchema = {
   type: 'object',
   required: ['project', 'priority'],
@@ -111,13 +113,11 @@ const issueSchema = {
     project: {
       type: 'string',
       title: 'Project',
-      description: 'Choose the project that should own this work.',
-      enum: ['Agents Platform v2', 'Conversational AI'],
+      minLength: 1,
     },
     priority: {
       type: 'string',
       title: 'Priority',
-      description: 'How urgently does this need attention?',
       enum: ['Low', 'Medium', 'High'],
       default: 'Medium',
     },
@@ -133,8 +133,9 @@ export const elicitationScenarios = [
     draft: reminderDemoDraft,
     mode: 'form',
     server: 'Northwind Jira MCP',
-    message: 'Please choose a project and priority for the partner-readout documentation ticket.',
+    message: 'Choose a project and priority for the handoff docs.',
     schema: issueSchema,
+    fieldOptions: issueFieldOptions,
     task: 'Document cross-tenant handoff for partner readouts',
     messages: [
       { id: 'jira-context', senderId: 4, text: 'JIRA-4593 is still New. Kevin owns the guest-tenant re-auth fix; David is covering the migration guide.', time: '10:18 AM' },
@@ -151,7 +152,7 @@ export const elicitationScenarios = [
     draft: reminderDemoDraft,
     mode: 'url',
     server: 'Northwind GitHub MCP',
-    message: 'Connect your GitHub account to open the handoff documentation pull request.',
+    message: 'Connect GitHub to open the handoff documentation PR.',
     url: 'https://connect.northwind.example/github/authorize?scope=pull_requests',
     task: 'Open the handoff documentation PR',
     messages: [
@@ -169,8 +170,9 @@ export const elicitationScenarios = [
     draft: reminderDemoDraft,
     mode: 'form',
     server: 'Northwind Jira MCP',
-    message: 'Please choose a project and priority for the partner-readout documentation ticket.',
+    message: 'Choose a project and priority for the handoff docs.',
     schema: issueSchema,
+    fieldOptions: issueFieldOptions,
     task: 'Document cross-tenant handoff for partner readouts',
     isPrivate: true,
     messages: [
@@ -192,8 +194,8 @@ export const jiraSequentialRequests = ['project', 'priority'].map((key, index) =
   previousRequestId: index === 1 ? 'jira-project' : undefined,
   nextRequestId: index === 0 ? 'jira-priority' : undefined,
   message: index === 0
-    ? 'Choose a project for the partner-readout documentation ticket.'
-    : 'Choose a priority for the partner-readout documentation ticket.',
+    ? 'Choose a project for the handoff docs.'
+    : 'Set the priority for the handoff docs.',
   task: `${issueSchema.properties[key].title} for the partner-readout documentation ticket`,
   schema: {
     type: 'object',

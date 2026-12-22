@@ -1,0 +1,24 @@
+.elicitation-card .conversational-question > fieldset { display: block; }
+.conversational-question > fieldset > legend { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.conversational-question + .conversational-question { margin-top: 12px; }
+.elicitation-card .conversational-question > .elicitation-help { margin: 4px 0 0; }
+.conversational-options { display: grid; gap: 2px; }
+.conversational-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.conversational-option:hover { background: #ebebeb; }
+.conversational-option.is-selected { border-color: #5b5fc7; background: #e8ebfa; color: #464aa0; }
+.conversational-option:has(input:focus-visible) { outline: 2px solid #5b5fc7; outline-offset: 2px; }
+.conversational-letter { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; background: #ebebeb; color: #616161; font-size: 11px; }
+.is-selected .conversational-letter { background: #5b5fc7; color: #fff; }
+.conversational-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.conversational-recommended { color: #616161; }
+.conversational-option > svg { flex-shrink: 0; visibility: hidden; }
+.conversational-option.is-selected > svg { visibility: visible; }
+.conversational-custom-select { display: flex; align-items: center; cursor: pointer; }
+.conversational-custom-input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; color: #242424; font: inherit; }
+.conversational-custom-input::placeholder { color: #707070; }
+.conversational-form fieldset:disabled .conversational-option { opacity: .6; cursor: wait; }
+@media (pointer: coarse) {
+  .conversational-option { min-height: 44px; }
+  .conversational-custom-select { min-width: 28px; min-height: 34px; }
+  .conversational-custom-input { min-height: 34px; }
+}

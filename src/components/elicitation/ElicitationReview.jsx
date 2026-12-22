@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { currentUser, elicitationScenarios } from '../../data'
-import { ChevronDown, Clock, PrivateDisclaimer } from '../common'
+import { Clock, PrivateDisclaimer } from '../common'
 import './ElicitationReview.css'
 
 export default function ElicitationReview({ scenario, requestScenario, demo, onSelect, onRestart, onJiraFlowChange }) {
@@ -21,23 +21,26 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
           <div className="elicitation-review-popover">
             <label>Request placement
               <select aria-label="Request placement" value={demo.placement} onChange={event => demo.setPlacement(event.target.value)}>
-                <option value="inline">Inline + reminder (recommended)</option>
+                <option value="inline">Inline message (recommended)</option>
                 <option value="docked">Docked above compose</option>
+                <option value="overlay">Overlay compose</option>
               </select>
+              {demo.placement === 'overlay' && <span className="elicitation-review-note">Exploration beyond the PM spec: resolve the request before sending a message in this chat. Other chats remain available.</span>}
             </label>
-            {scenario?.mode === 'form' && <label>Field rendering
-              <select aria-label="Field rendering" value={demo.fieldStyle} onChange={event => demo.setFieldStyle(event.target.value)}>
+            {scenario?.mode === 'form' && <label>Choice rendering
+              <select aria-label="Choice rendering" value={demo.fieldStyle} onChange={event => demo.setFieldStyle(event.target.value)}>
                 <option value="dropdown">Dropdown</option>
                 <option value="chips">Selectable chips</option>
                 <option value="radio">Radio buttons</option>
+                <option value="conversational">Conversational choices</option>
               </select>
             </label>}
             {scenario?.id === 'jira' && <label>Jira request flow
               <select aria-label="Jira request flow" value={demo.jiraFlow} disabled={busy} onChange={event => onJiraFlowChange(event.target.value)}>
-                <option value="combined">One request with two fields</option>
-                <option value="sequential">Two requests, one field each</option>
+                <option value="combined">One request with two questions</option>
+                <option value="sequential">Two requests, one question each</option>
               </select>
-              <span className="elicitation-review-note">Separate requests ask for Project, then Priority. Changing the flow resets the Jira demo.</span>
+              <span className="elicitation-review-note">Next submits Project, then Priority is requested. Back reviews the submitted Project read-only. Changing the flow resets the Jira demo.</span>
             </label>}
             {scenario?.isPrivate && <label>Group visibility preview
               <select aria-label="Group visibility preview" value={demo.sharedView ? 'shared' : 'private'} onChange={event => demo.setSharedView(event.target.value === 'shared')}>
@@ -57,8 +60,22 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
       <div className="elicitation-review-caption">
         {scenario?.isPrivate && demo.sharedView
           ? 'Shared history preview: private requests, answers and receipts are hidden. Delivery and access control are simulated.'
-          : 'An agent can pause for your input. You can keep chatting while it waits.'}
+          : scenario && demo.placement === 'overlay'
+            ? 'Experimental placement: requests cover the composer until submitted, declined or canceled.'
+            : 'An agent can pause for your input. You can keep chatting while it waits.'}
       </div>
+    </div>
+  )
+}
+
+function RequestReminder({ scenario, onView, controlsId }) {
+  return (
+    <div className="elicitation-reminder" role="status">
+      <button type="button" onClick={onView} aria-controls={controlsId}>
+        <Clock size={16} />
+        <span className="elicitation-reminder-label">{scenario.mode === 'url' ? 'GitHub' : 'Jira'} needs your input</span>
+        <span className="elicitation-reminder-action">View request</span>
+      </button>
     </div>
   )
 }
@@ -76,36 +93,16 @@ export function ElicitationReminder({ scenario, onView }) {
     return () => observer.disconnect()
   }, [scenario.id])
   if (!visible) return null
-  return (
-    <div className="elicitation-reminder" role="status">
-      <Clock size={16} />
-      <span>{scenario.mode === 'url' ? 'GitHub' : 'Jira'} needs your input</span>
-      <button type="button" onClick={onView}>View request</button>
-    </div>
-  )
+  return <RequestReminder scenario={scenario} onView={onView} />
 }
 
-export function ElicitationDock({ scenario, collapsed, onToggle, children }) {
-  const agentName = scenario.mode === 'url' ? 'GitHub' : 'Jira'
+export function ElicitationDock({ scenario, collapsed, onView, children }) {
   const panelId = `elicitation-dock-content-${scenario.id}`
   return (
     <div className={`elicitation-dock ${collapsed ? 'elicitation-dock-collapsed' : ''}`}>
-      <button
-        id={`elicitation-dock-toggle-${scenario.id}`}
-        type="button"
-        className="elicitation-dock-toggle"
-        aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${agentName} request`}
-        aria-expanded={!collapsed}
-        aria-controls={panelId}
-        onClick={onToggle}
-      >
-        <Clock size={16} />
-        <span className="elicitation-dock-label">{agentName} needs your input</span>
-        <span>{collapsed ? 'Expand' : 'Collapse'}</span>
-        <ChevronDown size={14} />
-      </button>
+      {collapsed && <RequestReminder scenario={scenario} onView={onView} controlsId={panelId} />}
       {collapsed && scenario.isPrivate && <div className="elicitation-dock-privacy elicitation-privacy"><PrivateDisclaimer text="Only you can see this message" /></div>}
-      <div id={panelId} hidden={collapsed}>{children}</div>
+      <div id={panelId} className="elicitation-dock-content" hidden={collapsed}>{children}</div>
     </div>
   )
 }

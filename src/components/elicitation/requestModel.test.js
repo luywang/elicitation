@@ -29,6 +29,31 @@ test('required and enum validation prevents submission and preserves editable va
   assert.equal(step(edited, 'submit').phase, 'submitting')
 })
 
+test('Jira accepts and summarizes a trimmed custom project while Priority stays a strict enum', () => {
+  for (const scenario of elicitationScenarios.filter(item => item.mode === 'form')) {
+    let state = step(newRequest(scenario), 'edit', scenario, { key: 'project', value: '  Northwind partner readouts  ' })
+    state = step(state, 'submit', scenario)
+    assert.equal(state.phase, 'submitting')
+    assert.equal(state.values.project, 'Northwind partner readouts')
+    state = step(state, 'settle', scenario, { revision: state.revision })
+    assert.equal(state.submittedSummary, 'Project: Northwind partner readouts, Priority: Medium')
+    assert.ok(validateValues(scenario.schema, { project: 'Northwind partner readouts', priority: 'Urgent' }).priority)
+    assert.ok(validateValues(scenario.schema, { project: '   ', priority: 'Medium' }).project)
+    assert.ok(validateValues(scenario.schema, { project: 42, priority: 'Medium' }).project)
+  }
+})
+
+test('a custom project is accepted in the separate Project request without completing the task', () => {
+  const project = jiraSequentialRequests.find(item => item.id === 'jira-project')
+  let state = step(newRequest(project), 'edit', project, { key: 'project', value: 'Northwind partner readouts' })
+  state = step(state, 'submit', project)
+  assert.equal(state.phase, 'submitting')
+  state = step(state, 'settle', project, { revision: state.revision })
+  assert.equal(state.phase, 'completed')
+  assert.equal(state.submittedSummary, 'Project: Northwind partner readouts')
+  assert.equal(state.result, false)
+})
+
 test('accepted forms summarize submitted choices while clearing editable values before task completion', () => {
   let state = step(newRequest(form), 'edit', form, { key: 'project', value: 'Agents Platform v2' })
   state = step(state, 'submit')

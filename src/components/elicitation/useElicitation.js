@@ -14,8 +14,8 @@ export default function useElicitation() {
   )
   const [placement, setPlacement] = useState('inline')
   const [sharedView, setSharedView] = useState(false)
-  const [fieldStyle, setFieldStyle] = useState('dropdown')
-  const [jiraFlow, setJiraFlow] = useState('combined')
+  const [fieldStyle, setFieldStyle] = useState('conversational')
+  const [jiraFlow, setJiraFlow] = useState('sequential')
   const jiraRequests = jiraFlow === 'sequential'
     ? jiraSequentialRequests.filter(scenario => !scenario.previousRequestId || requests[scenario.previousRequestId].phase === 'completed')
     : [elicitationScenarios.find(scenario => scenario.id === 'jira')]

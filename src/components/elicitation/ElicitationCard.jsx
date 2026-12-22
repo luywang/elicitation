@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { contacts } from '../../data'
 import { Avatar, Check, CheckCircle, Clock, Close, IconButton, Lock, PrivateDisclaimer } from '../common'
+import ConversationalChoices from './ConversationalChoices'
+import ElicitationNavigation from './ElicitationNavigation'
+import { getFieldOptions } from './requestModel'
 import './ElicitationCard.css'
 
 const labels = {
@@ -53,10 +56,16 @@ function WebsiteSimulation({ scenario, onAction }) {
   )
 }
 
-export default function ElicitationCard({ scenario, request, dispatch, expanded, onExpand, fieldStyle = 'dropdown' }) {
+export default function ElicitationCard({ scenario, request, dispatch, expanded, onExpand, fieldStyle = 'dropdown', autoFocus = true, sequence, showSender = false }) {
   const cardRef = useRef(null)
+  const reviewRef = useRef(null)
+  const wasReviewing = useRef(false)
+  const [reviewedRequest, setReviewedRequest] = useState(null)
   const agent = contacts.find(contact => contact.id === scenario.agentId)
   const { phase, values, errors } = request
+  const reviewKey = `${scenario.id}:${request.revision}`
+  const reviewingPrevious = reviewedRequest === reviewKey && phase === 'pending' && !!sequence?.previousSummary
+  const onPreviousRequest = sequence?.previousSummary ? () => setReviewedRequest(reviewKey) : undefined
   const terminal = ['completed', 'declined', 'canceled', 'expired', 'resuming'].includes(phase)
   const busy = ['submitting', 'checking', 'resuming'].includes(phase)
   const canCancel = ['pending', 'waiting', 'failed'].includes(phase)
@@ -67,13 +76,19 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
     : phase === 'waiting' && request.connected ? 'Waiting for server confirmation' : labels[phase]
 
   useEffect(() => {
-    if (phase !== 'pending') cardRef.current?.focus({ preventScroll: true })
-  }, [phase])
+    if (autoFocus && phase !== 'pending') cardRef.current?.focus({ preventScroll: true })
+  }, [phase, autoFocus])
 
   useEffect(() => {
     const firstError = Object.keys(errors).find(key => errors[key])
     if (firstError) document.getElementById(`${scenario.id}-${firstError}`)?.focus()
   }, [errors, scenario.id])
+
+  useEffect(() => {
+    if (reviewingPrevious) reviewRef.current?.focus({ preventScroll: true })
+    else if (wasReviewing.current && phase === 'pending') cardRef.current?.querySelector('form fieldset')?.focus({ preventScroll: true })
+    wasReviewing.current = reviewingPrevious
+  }, [reviewingPrevious, phase])
 
   const url = scenario.url ? new URL(scenario.url) : null
   const urlPrefix = url ? `${url.protocol}//` : ''
@@ -83,7 +98,7 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
     <section
       ref={cardRef}
       id={`elicitation-${scenario.id}`}
-      className={`elicitation-card ${needsInput ? 'elicitation-card-awaiting' : ''} ${terminal ? 'elicitation-compact' : ''}`}
+      className={`elicitation-card ${showSender ? 'elicitation-card-panel' : ''} ${needsInput ? 'elicitation-card-awaiting' : ''} ${terminal ? 'elicitation-compact' : ''}`}
       aria-label={`${agent.name}: ${scenario.requestLabel ? `${scenario.requestLabel}. ` : ''}${status}`}
       tabIndex={-1}
       onKeyDown={event => {
@@ -96,6 +111,7 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
     >
       <div className="elicitation-host-header">
         <div className="elicitation-identity">
+          {showSender && <div className="elicitation-sender"><Avatar contact={agent} size={24} /><span>{agent.name}</span></div>}
           {(needsInput || scenario.isPrivate) && <div className="elicitation-privacy"><PrivateDisclaimer text="Only you can see this message" /></div>}
         </div>
         {canCancel && <IconButton label="Dismiss request" className="elicitation-close" onClick={() => action('cancel')}><Close /></IconButton>}
@@ -107,16 +123,50 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
       </div>
       {!terminal && (
         <div className="elicitation-content">
-          <p className="elicitation-question">{scenario.message}</p>
-          {scenario.mode === 'form' && phase !== 'failed' && (
+          <p className="elicitation-question">{reviewingPrevious ? 'Review your previously submitted answer.' : scenario.message}</p>
+          {reviewingPrevious && (
+            <>
+              <div ref={reviewRef} className="elicitation-previous-answer" role="group" aria-label="Previously submitted answer" tabIndex={-1}>
+                <p>{sequence.previousSummary}</p>
+                <p className="elicitation-help">Submitted and read-only. Next returns to the pending question.</p>
+              </div>
+              <div className="elicitation-controls">
+                <ElicitationNavigation
+                  index={sequence.index - 1}
+                  total={sequence.total}
+                  onNext={() => setReviewedRequest(null)}
+                  onExpand={onExpand}
+                  expanded={expanded}
+                />
+              </div>
+            </>
+          )}
+          {scenario.mode === 'form' && phase !== 'failed' && !reviewingPrevious && (
+            fieldStyle === 'conversational' ? (
+              <ConversationalChoices
+                key={`${scenario.id}:${request.revision}`}
+                scenario={scenario}
+                request={request}
+                dispatch={dispatch}
+                busy={busy}
+                expanded={expanded}
+                onExpand={onExpand}
+                sequence={sequence}
+                onPreviousRequest={onPreviousRequest}
+              />
+            ) : (
             <form noValidate onSubmit={event => { event.preventDefault(); action('submit') }}>
-              <fieldset disabled={busy}>
+              <fieldset disabled={busy} tabIndex={-1}>
                 <legend className="elicitation-sr-only">Details requested by {agent.name}</legend>
                 {Object.entries(scenario.schema.properties).map(([key, field]) => {
                   const id = `${scenario.id}-${key}`
                   const required = scenario.schema.required.includes(key)
-                  const descriptionId = `${id}-help${errors[key] ? ` ${id}-error` : ''}`
+                  const descriptionId = [field.description && `${id}-help`, errors[key] && `${id}-error`].filter(Boolean).join(' ') || undefined
                   const fieldLabel = <>{field.title} {required && <span className="elicitation-required">*</span>}</>
+                  const suggestions = getFieldOptions(scenario, key)
+                  const options = !field.enum && values[key] && !suggestions.includes(values[key])
+                    ? [...suggestions, values[key]]
+                    : suggestions
                   const changeValue = value => dispatch({ id: scenario.id, type: 'edit', key, value })
                   return (
                     <div className="elicitation-field" key={key}>
@@ -133,14 +183,14 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                             onChange={event => changeValue(event.target.value)}
                           >
                             <option value="">Select {field.title.toLowerCase()}</option>
-                            {field.enum.map(option => <option key={option} value={option}>{option}</option>)}
+                            {options.map(option => <option key={option} value={option}>{option}</option>)}
                           </select>
                         </>
                       ) : (
                         <fieldset className="elicitation-choice-field" aria-describedby={descriptionId} aria-invalid={!!errors[key]}>
                           <legend>{fieldLabel}</legend>
                           <div className={`elicitation-choices elicitation-choices-${fieldStyle}`}>
-                            {field.enum.map((option, index) => (
+                            {options.map((option, index) => (
                               <label className={`elicitation-choice ${fieldStyle === 'chips' ? 'elicitation-choice-chip' : ''}`} key={option}>
                                 <input
                                   id={index === 0 ? id : `${id}-${index}`}
@@ -161,21 +211,32 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                           </div>
                         </fieldset>
                       )}
-                      <span id={`${id}-help`} className="elicitation-help">{field.description}</span>
+                      {field.description && <span id={`${id}-help`} className="elicitation-help">{field.description}</span>}
                       {errors[key] && <span id={`${id}-error`} className="elicitation-field-error">{errors[key]}</span>}
                     </div>
                   )
                 })}
               </fieldset>
               <div className="elicitation-controls">
-                <span>Your answers are sent to {scenario.server}.</span>
-                <div className="elicitation-actions">
+                {sequence ? (
+                  <ElicitationNavigation
+                    index={sequence.index}
+                    total={sequence.total}
+                    busy={busy}
+                    onBack={onPreviousRequest}
+                    onDecline={() => action('decline')}
+                    onExpand={onExpand}
+                    expanded={expanded}
+                    notice={scenario.nextRequestId ? 'Next submits this answer.' : undefined}
+                  />
+                ) : <div className="elicitation-actions">
                   <button className="elicitation-primary" type="submit" disabled={busy}>{busy ? 'Submitting...' : 'Submit'}</button>
                   <button className="elicitation-secondary" type="button" disabled={busy} onClick={() => action('decline')}>Decline</button>
                   {onExpand && <button className="elicitation-link" type="button" disabled={busy} onClick={onExpand}>{expanded ? 'Collapse form' : 'Expand form'}</button>}
-                </div>
+                </div>}
               </div>
             </form>
+            )
           )}
           {scenario.mode === 'url' && phase !== 'failed' && (
             <>
@@ -185,8 +246,8 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                     <span className="elicitation-source-label">Website destination</span>
                     <div className="elicitation-url">{urlPrefix}<strong>{url.hostname}</strong>{urlSuffix}</div>
                   </div>
-                  <p className="elicitation-help">In the product, this opens in your system browser. Teams and the agent cannot view what you enter there.</p>
-                  <p className="elicitation-demo-note">Prototype: opens a local simulation, not a real website.</p>
+                  <p className="elicitation-help">In the product, this opens outside Teams. Teams and the agent cannot see what you enter.</p>
+                  <p className="elicitation-demo-note">Demo only: local simulation, no website or account access.</p>
                   <div className="elicitation-actions">
                     <button className="elicitation-primary" type="button" onClick={() => action('consent')}>Continue to website</button>
                     <button className="elicitation-secondary" type="button" onClick={() => action('decline')}>Decline</button>

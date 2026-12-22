@@ -14,13 +14,21 @@ export function newRequest(scenario, revision = 0) {
   }
 }
 
+export function getFieldOptions(scenario, key) {
+  return scenario.schema.properties[key].enum || scenario.fieldOptions?.[key] || []
+}
+
 export function validateValues(schema, values) {
   const errors = {}
   for (const [key, field] of Object.entries(schema.properties)) {
     const value = values[key]
-    const empty = value === '' || value === undefined || (Array.isArray(value) && value.length === 0)
+    const empty = value === '' || value === undefined || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && value.length === 0)
     if (empty) {
-      if (schema.required?.includes(key)) errors[key] = `Choose ${field.title.toLowerCase()} to continue.`
+      if (schema.required?.includes(key)) errors[key] = `${field.enum ? 'Choose' : 'Choose or enter'} ${field.title.toLowerCase()} to continue.`
+      continue
+    }
+    if (field.type === 'string' && typeof value !== 'string') {
+      errors[key] = `Enter text for ${field.title.toLowerCase()}.`
       continue
     }
     if (field.enum && !field.enum.includes(value)) errors[key] = 'Choose one of the listed options.'
@@ -35,8 +43,11 @@ export function transitionRequest(state, action, scenario) {
       return { ...state, values: { ...state.values, [action.key]: action.value }, errors: { ...state.errors, [action.key]: undefined } }
     case 'submit': {
       if (state.phase !== 'pending') return state
-      const errors = validateValues(scenario.schema, state.values)
-      return { ...state, errors, phase: Object.keys(errors).length ? 'pending' : 'submitting', notice: '' }
+      const values = Object.fromEntries(Object.entries(state.values).map(([key, value]) => [
+        key, typeof value === 'string' && !scenario.schema.properties[key]?.enum ? value.trim() : value,
+      ]))
+      const errors = validateValues(scenario.schema, values)
+      return { ...state, values, errors, phase: Object.keys(errors).length ? 'pending' : 'submitting', notice: '' }
     }
     case 'consent':
       if (state.phase !== 'pending') return state
