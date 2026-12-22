@@ -64,7 +64,7 @@ function ChoiceField({ scenario, fieldKey, field, value, error, descriptionId, o
   )
 }
 
-export default function ConversationalChoices({ scenario, request, dispatch, busy, onExpand, expanded, sequence, onPreviousRequest }) {
+export default function ConversationalChoices({ scenario, request, dispatch, busy, sequence, onPreviousRequest }) {
   const firstQuestionRef = useRef(null)
   const action = type => dispatch({ id: scenario.id, type })
 
@@ -116,14 +116,11 @@ export default function ConversationalChoices({ scenario, request, dispatch, bus
           busy={busy}
           onBack={onPreviousRequest}
           onDecline={() => action('decline')}
-          onExpand={onExpand}
-          expanded={expanded}
           notice={scenario.nextRequestId ? 'Next submits this answer.' : undefined}
         /> : (
           <div className="elicitation-actions">
             <button type="button" className="elicitation-secondary" disabled={busy} onClick={() => action('decline')}>Decline</button>
             <button type="submit" className="elicitation-primary" disabled={busy}>{busy ? 'Submitting...' : 'Submit'}</button>
-            {onExpand && <button className="elicitation-link" type="button" disabled={busy} onClick={onExpand}>{expanded ? 'Collapse form' : 'Expand form'}</button>}
           </div>
         )}
       </div>

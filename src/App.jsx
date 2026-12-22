@@ -115,17 +115,19 @@ export default function App() {
       </div>
       {showFre && (
         <FreModal
-          title="Agents, unblocked"
-          subtitle="Give an agent what it needs, without losing the conversation."
+          title="Elicitation"
+          subtitle="Unblock agents in collaboration without losing the conversation"
           onDismiss={dismissFre}
           dismissLabel="Explore prototype"
         >
-          <h3 className="fre-section-title">Three moments to try</h3>
-          <p><strong>Jira form.</strong> Pick a project and priority, submit, and watch the task resume. Leave Project blank to see validation.</p>
-          <p><strong>GitHub connection.</strong> Review the destination, consent, and finish a simulated website step. Opening the website alone is not success.</p>
-          <p><strong>Private group request.</strong> Respond privately while the team keeps chatting. Compare your view with shared history.</p>
-          <h3 className="fre-section-title">Compare the experience</h3>
-          <p>Use Review controls to compare inline, docked and experimental compose-overlay requests, simulate failure or expiry, and restart a scenario. Switching chats preserves pending requests and entered values.</p>
+          <h3 className="fre-section-title">Three scenarios to try</h3>
+          <p><strong>Jira (Form mode).</strong> Start with <strong>Conversational choices</strong> and <strong>Two requests, one question each</strong>. Choose a project or enter your own. Next submits Project, Back reviews it read-only, and Submit sends Priority. Leave Project blank to try validation.</p>
+          <p><strong>GitHub connection (URL mode).</strong> Review the destination, choose Continue to website, then Simulate connection. The task resumes automatically after server confirmation. Opening the simulation or returning without connecting does not complete the request.</p>
+          <p><strong>Jira form in group chat.</strong> Respond privately while the team keeps chatting. Use Group visibility preview to compare your private view with Shared conversation history, where private requests, answers and receipts stay hidden.</p>
+          <h3 className="fre-section-title">Compare in Review controls</h3>
+          <p><strong>Placement.</strong> Start with Inline message (recommended), compare Docked above compose, or try Overlay compose. Inline and docked requests use a clickable View request reminder when their original message scrolls away; the dock auto-collapses. Overlay blocks this chat&apos;s composer until the request resolves and preserves your draft.</p>
+          <p><strong>Rendering choices.</strong> Compare Dropdown, Selectable chips, Radio buttons and Conversational choices under Choice rendering. Choose One request with two questions to show Project and Priority together with one Submit.</p>
+          <p><strong>Try the lifecycle.</strong> Send the prefilled sample message in inline or docked placement to reveal the reminder. Simulate failure or expiry, retry a failed request, or use Restart scenario to reset. Switching chats preserves pending requests and entered answers.</p>
           <p className="fre-modal-footnote">Interactive mock only. No real accounts, tickets, pull requests or MCP servers. Reloading resets the demo.</p>
         </FreModal>
       )}

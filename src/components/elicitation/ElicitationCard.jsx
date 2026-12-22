@@ -56,7 +56,7 @@ function WebsiteSimulation({ scenario, onAction }) {
   )
 }
 
-export default function ElicitationCard({ scenario, request, dispatch, expanded, onExpand, fieldStyle = 'dropdown', autoFocus = true, sequence, showSender = false }) {
+export default function ElicitationCard({ scenario, request, dispatch, fieldStyle = 'dropdown', autoFocus = true, sequence, showSender = false }) {
   const cardRef = useRef(null)
   const reviewRef = useRef(null)
   const wasReviewing = useRef(false)
@@ -135,8 +135,6 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                   index={sequence.index - 1}
                   total={sequence.total}
                   onNext={() => setReviewedRequest(null)}
-                  onExpand={onExpand}
-                  expanded={expanded}
                 />
               </div>
             </>
@@ -149,8 +147,6 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                 request={request}
                 dispatch={dispatch}
                 busy={busy}
-                expanded={expanded}
-                onExpand={onExpand}
                 sequence={sequence}
                 onPreviousRequest={onPreviousRequest}
               />
@@ -225,14 +221,11 @@ export default function ElicitationCard({ scenario, request, dispatch, expanded,
                     busy={busy}
                     onBack={onPreviousRequest}
                     onDecline={() => action('decline')}
-                    onExpand={onExpand}
-                    expanded={expanded}
                     notice={scenario.nextRequestId ? 'Next submits this answer.' : undefined}
                   />
                 ) : <div className="elicitation-actions">
                   <button className="elicitation-primary" type="submit" disabled={busy}>{busy ? 'Submitting...' : 'Submit'}</button>
                   <button className="elicitation-secondary" type="button" disabled={busy} onClick={() => action('decline')}>Decline</button>
-                  {onExpand && <button className="elicitation-link" type="button" disabled={busy} onClick={onExpand}>{expanded ? 'Collapse form' : 'Expand form'}</button>}
                 </div>}
               </div>
             </form>

@@ -108,7 +108,6 @@ export default function ChatView({
   const channelPosts = isChannel ? channelPostsByContact[activeChatId] || [] : null
   const hasSessions = isAgent && sessions[activeChatId]
   const demo = useElicitation()
-  const [expandedRequest, setExpandedRequest] = useState(false)
   const [dockState, setDockState] = useState({ key: null, collapsed: false })
   const dockRevealPending = useRef(false)
   const overlayWasActive = useRef(false)
@@ -631,7 +630,6 @@ export default function ChatView({
     setExtraMessages(previous => ({ ...previous, [canvasKey]: [] }))
     setInputValue(scenario.draft)
     setComposeMention(null)
-    setExpandedRequest(false)
   }
   const viewRequest = () => {
     requestHighlightCleanup.current?.()
@@ -692,8 +690,6 @@ export default function ChatView({
           previousSummary: demo.requests[requestScenario.previousRequestId]?.submittedSummary,
         } : undefined}
         autoFocus={demo.placement !== 'overlay' || (overlayRequest && requestScenario.id === activeRequestId)}
-        expanded={expandedRequest}
-        onExpand={scenario.mode === 'form' && !pinnedRequest ? () => setExpandedRequest(value => !value) : undefined}
       />
     )
     if (isPanel) return <div className="elicitation-panel">{card}</div>
@@ -799,7 +795,7 @@ export default function ChatView({
                 if (msg.elicitationId) {
                   if (hidePrivateRequest) return null
                   return requestScenarios.map(requestScenario => (
-                    <div className={`elicitation-timeline-item ${expandedRequest ? 'elicitation-timeline-item-expanded' : ''}`} key={requestScenario.id}>
+                    <div className="elicitation-timeline-item" key={requestScenario.id}>
                       {pinnedRequest && requestScenario.id === activeRequestId ? (
                         <div className="elicitation-anchor" id={`elicitation-anchor-${requestScenario.id}`}>
                           <span>{scenario.mode === 'url' ? 'GitHub' : 'Jira'} is waiting for your input.</span>

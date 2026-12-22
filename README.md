@@ -16,6 +16,8 @@ Nothing is wired to a backend. The shell is static on purpose — prototypes sta
 
 ## Elicitation prototype
 
+The welcome dialog summarizes the scenarios, default question flow, placement behavior and review controls. Reopen it with **Show welcome info** in the title bar.
+
 The app opens in Jira with a pending Project request, using **Conversational choices** and **Two requests, one question each** by default. Placement defaults to inline. Use the prototype scenario bar to explore:
 
 - **Jira (Form mode):** submit without a project to see validation; choose a project and priority to resume the task. In **Review controls → Jira request flow**, compare **One request with two questions** with **Two requests, one question each**. The second flow asks for Project first, retains its accepted receipt, then asks for Priority in a separate request. The task completes only after both requests are accepted. Changing the flow resets the Jira demo.
@@ -30,7 +32,7 @@ For form requests, **Review controls → Choice rendering** switches between **D
 
 In **Docked above compose**, there are no manual Collapse/Expand controls or extra gray outer container. The gray elicitation card sits directly above the white compose surface. Sending the long sample update pushes the original "View request below" marker offscreen and automatically collapses the dock to the same pale-purple bordered reminder used inline, with **Jira needs your input** and a right-aligned **View request** action. The whole banner is clickable. Clicking it or the original **View request below** button reopens the card and returns the conversation to the original marker. Choices survive collapse, and scrolling the marker away again collapses the dock again.
 
-Elicitation cards use compact 32px desktop choices, 18px conversational letter badges, tighter spacing and a single action row. Repetitive mock helper copy and the duplicate server-disclosure footer are removed; the privacy legend, requesting server, validation and explicit submission remain. **Next submits this answer.** appears only for the first separate request. Inline cards are capped at 520px unless explicitly expanded, and retain 44px targets for touch-primary devices. Content wraps and scrolls rather than being clipped; GitHub still shows its destination, consent explanation and local-simulation notice.
+Elicitation cards use compact 32px desktop choices, 18px conversational letter badges, tighter spacing and a single action row. Repetitive mock helper copy and the duplicate server-disclosure footer are removed; the privacy legend, requesting server, validation and explicit submission remain. **Next submits this answer.** appears only for the first separate request. Inline cards stay capped at 520px without Expand form or Collapse form controls, and retain 44px targets for touch-primary devices. Content wraps and scrolls rather than being clipped; GitHub still shows its destination, consent explanation and local-simulation notice.
 
 Docked and overlay requests align to the full compose-box width and place the agent avatar and name inside the gray card, without an external message avatar or timestamp. Inline requests and completed timeline receipts retain their message-style attribution.
 
