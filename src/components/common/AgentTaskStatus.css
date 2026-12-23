@@ -1,0 +1,10 @@
+.agent-task-status { max-width: 100%; margin-top: 4px; }
+.agent-task-status-content { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: #707070; text-align: left; font: inherit; font-size: 12px; font-weight: 400; line-height: 18px; }
+button.agent-task-status-content { cursor: pointer; }
+button.agent-task-status-content:hover { background: #f5f5f5; color: #464aa0; }
+button.agent-task-status-content:focus-visible { outline: 2px solid #5b5fc7; outline-offset: 2px; }
+.agent-task-status-icon, .agent-task-status-chevron { display: flex; flex-shrink: 0; }
+.agent-task-status-label { min-width: 0; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  button.agent-task-status-content { min-height: 44px; }
+}

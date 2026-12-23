@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import {
   messagesByContact,
   contacts,
+  currentUser,
   favorites,
   projectNorthwind,
   chatList,
@@ -26,6 +27,7 @@ import Compose from './Compose'
 import ElicitationCard from './elicitation/ElicitationCard'
 import ElicitationReview, { ElicitationDock, ElicitationReminder } from './elicitation/ElicitationReview'
 import useElicitation from './elicitation/useElicitation'
+import { getRequestStatusLabel } from './elicitation/requestModel'
 import './ChatView.css'
 
 // Convert a channel post (root + replies) into the message shape MessageRow
@@ -257,12 +259,11 @@ export default function ChatView({
   // session starts with a blank canvas instead of inheriting the previous
   // session's messages. Non-session chats fall back to the chat id.
   const canvasKey = scenario ? `elicitation-${scenario.id}` : activeSessionId || activeChatId
-  const resultMessages = request?.result && !hidePrivateRequest ? [{
+  const resultMessages = request?.result ? [{
     id: `${scenario.id}-result`,
     senderId: scenario.agentId,
     text: scenario.result,
     time: 'Just now',
-    isPrivate: scenario.isPrivate,
   }] : []
   const messages = [...displayBaseMessages, ...resultMessages, ...(extraMessages[canvasKey] || [])]
   // Messages with `replies` arrays power the threads list/detail view in
@@ -632,6 +633,7 @@ export default function ChatView({
     setComposeMention(null)
   }
   const viewRequest = () => {
+    if (hidePrivateRequest) return
     requestHighlightCleanup.current?.()
     const element = document.getElementById(`elicitation-${activeRequestId}`)
     const message = pinnedRequest
@@ -674,6 +676,13 @@ export default function ChatView({
     })
   }
   const requestAgent = scenario && contacts.find(contact => contact.id === scenario.agentId)
+  const taskStatusLabel = request && getRequestStatusLabel(request, requestAgent.name, currentUser.name.split(' ')[0])
+  const taskStatus = taskStatusLabel ? {
+    id: `elicitation-anchor-${activeRequestId}`,
+    agent: requestAgent,
+    label: taskStatusLabel,
+    onClick: hidePrivateRequest ? undefined : viewRequest,
+  } : undefined
   const requestMessage = scenario && scenario.messages.find(message => message.elicitationId === scenario.id)
   const renderRequest = (requestScenario = activeRequestScenario, presentation = 'message') => {
     const isPanel = presentation === 'panel'
@@ -794,14 +803,9 @@ export default function ChatView({
               {messages.map((msg) => {
                 if (msg.elicitationId) {
                   if (hidePrivateRequest) return null
-                  return requestScenarios.map(requestScenario => (
+                  return requestScenarios.map(requestScenario => pinnedRequest && requestScenario.id === activeRequestId ? null : (
                     <div className="elicitation-timeline-item" key={requestScenario.id}>
-                      {pinnedRequest && requestScenario.id === activeRequestId ? (
-                        <div className="elicitation-anchor" id={`elicitation-anchor-${requestScenario.id}`}>
-                          <span>{scenario.mode === 'url' ? 'GitHub' : 'Jira'} is waiting for your input.</span>
-                          <button type="button" onClick={viewRequest}>View request below</button>
-                        </div>
-                      ) : renderRequest(requestScenario)}
+                      {renderRequest(requestScenario)}
                     </div>
                   ))
                 }
@@ -811,6 +815,7 @@ export default function ChatView({
                     key={msg.id}
                     message={isThreaded ? postToMessage(msg) : msg}
                     activeContact={activeContact}
+                    taskStatus={scenario && msg.id === scenario.promptMessageId ? taskStatus : undefined}
                     onOpenThread={isThreaded ? () => {
                       if (threadRailOpen && channelThreadPostId === msg.id) {
                         setThreadRailOpen(false)

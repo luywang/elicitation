@@ -18,6 +18,25 @@ export function getFieldOptions(scenario, key) {
   return scenario.schema.properties[key].enum || scenario.fieldOptions?.[key] || []
 }
 
+export function getRequestStatusLabel(request, agentName, recipientName) {
+  switch (request?.phase) {
+    case 'pending':
+      return `${agentName} is waiting for input`
+    case 'waiting':
+      return request.connected
+        ? `${agentName} is waiting for server confirmation`
+        : `${agentName} is waiting for input`
+    case 'submitting':
+      return `${agentName} is submitting ${recipientName}'s input`
+    case 'checking':
+      return `${agentName} is checking the connection`
+    case 'failed':
+      return `${agentName} needs ${recipientName} to retry the request`
+    default:
+      return null
+  }
+}
+
 export function validateValues(schema, values) {
   const errors = {}
   for (const [key, field] of Object.entries(schema.properties)) {

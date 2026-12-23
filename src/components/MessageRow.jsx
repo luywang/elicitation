@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { agentLogos } from '../shared/agentLogos'
 import { contacts, currentUser } from '../data/contacts'
-import { Avatar, LinkCard, PrivateDisclaimer, Check, ChainOfThought } from './common'
+import { Avatar, LinkCard, PrivateDisclaimer, Check, ChainOfThought, AgentTaskStatus } from './common'
 import MessageActions from './MessageActions'
 
 // Office-app icon tiles for adaptive cards that represent generated artifacts.
@@ -169,7 +169,7 @@ function ThreadReplyBadge({ reply, onClick }) {
   )
 }
 
-export default function MessageRow({ message, activeContact, onOpenThread }) {
+export default function MessageRow({ message, activeContact, onOpenThread, taskStatus }) {
   const isMe = message.senderId === 'me'
   const isMultiParty = activeContact.isGroup || activeContact.isChannel
   const sender = isMe
@@ -303,6 +303,7 @@ export default function MessageRow({ message, activeContact, onOpenThread }) {
             ))}
           </div>
         )}
+        {taskStatus && <AgentTaskStatus {...taskStatus} />}
         {message.threadReply && (
           <ThreadReplyBadge
             reply={message.threadReply}

@@ -59,7 +59,7 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
       </div>
       <div className="elicitation-review-caption">
         {scenario?.isPrivate && demo.sharedView
-          ? 'Shared history preview: private requests, answers and receipts are hidden. Delivery and access control are simulated.'
+          ? 'Shared history preview: task status is visible; private requests, answers and receipts are hidden. Delivery and access control are simulated.'
           : scenario && demo.placement === 'overlay'
             ? 'Experimental placement: requests cover the composer until submitted, declined or canceled.'
             : 'An agent can pause for your input. You can keep chatting while it waits.'}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { elicitationScenarios, jiraSequentialRequests } from '../../data/elicitation.js'
-import { newRequest, transitionRequest, transitionRequests, validateValues } from './requestModel.js'
+import { getRequestStatusLabel, newRequest, transitionRequest, transitionRequests, validateValues } from './requestModel.js'
 
 const form = {
   mode: 'form',
@@ -15,6 +15,27 @@ const form = {
 }
 const url = { mode: 'url' }
 const step = (state, type, scenario = form, rest = {}) => transitionRequest(state, { type, ...rest }, scenario)
+
+test('public task status keeps waiting generic without exposing answers and stops after resolution', () => {
+  const pending = { ...newRequest(form), values: { project: 'Private project', priority: 'High' } }
+  assert.equal(getRequestStatusLabel(pending, 'Jira', 'Alex'), 'Jira is waiting for input')
+  const edited = step(pending, 'edit', form, { key: 'project', value: 'Agents Platform v2' })
+  assert.equal(getRequestStatusLabel(step(edited, 'submit'), 'Jira', 'Alex'), "Jira is submitting Alex's input")
+  assert.equal(getRequestStatusLabel(step(pending, 'fail'), 'Jira', 'Alex'), 'Jira needs Alex to retry the request')
+  for (const phase of ['resuming', 'completed', 'declined', 'canceled', 'expired']) {
+    assert.equal(getRequestStatusLabel({ ...pending, phase }, 'Jira', 'Alex'), null)
+  }
+})
+
+test('URL task status distinguishes waiting for a person from waiting for the server', () => {
+  let state = step(newRequest(url), 'consent', url)
+  assert.equal(getRequestStatusLabel(state, 'GitHub', 'Alex'), 'GitHub is waiting for input')
+  assert.equal(getRequestStatusLabel(step(state, 'check', url), 'GitHub', 'Alex'), 'GitHub is checking the connection')
+  state = step(state, 'connect', url)
+  assert.equal(getRequestStatusLabel(state, 'GitHub', 'Alex'), 'GitHub is waiting for server confirmation')
+  state = step(state, 'url-complete', url, { revision: state.revision })
+  assert.equal(getRequestStatusLabel(state, 'GitHub', 'Alex'), null)
+})
 
 test('required and enum validation prevents submission and preserves editable values', () => {
   const pending = newRequest(form)
