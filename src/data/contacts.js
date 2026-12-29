@@ -87,7 +87,6 @@ export const teams = [
 
 export const favorites = [
   { contactId: 4 },
-  { contactId: 34 },
   { contactId: 16 },
   { contactId: 1 },
   { contactId: 12 },

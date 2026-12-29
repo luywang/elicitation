@@ -16,6 +16,120 @@ const form = {
 const url = { mode: 'url' }
 const step = (state, type, scenario = form, rest = {}) => transitionRequest(state, { type, ...rest }, scenario)
 
+test('multi-question Jira keeps editable draft answers until one final submission', () => {
+  for (const scenario of elicitationScenarios.filter(item => item.schema?.properties.priority)) {
+    let state = newRequest(scenario)
+    assert.equal(state.questionIndex, 0)
+    assert.equal(step(state, 'back', scenario).questionIndex, 0)
+    state = step(state, 'next', scenario)
+    assert.equal(state.questionIndex, 0)
+    assert.ok(state.errors.project)
+    state = step(state, 'edit', scenario, { key: 'project', value: 'Agents Platform v2' })
+    state = step(state, 'next', scenario)
+    assert.equal(state.questionIndex, 1)
+    assert.equal(state.phase, 'pending')
+    assert.equal(state.submittedSummary, '')
+    assert.equal(state.result, false)
+    assert.equal(step(state, 'next', scenario), state)
+    state = step(state, 'edit', scenario, { key: 'priority', value: 'High' })
+    state = step(state, 'back', scenario)
+    assert.equal(state.questionIndex, 0)
+    assert.equal(state.values.project, 'Agents Platform v2')
+    state = step(state, 'edit', scenario, { key: 'project', value: '  Northwind partner readouts  ' })
+    state = step(state, 'next', scenario)
+    assert.equal(state.values.priority, 'High')
+    state = step(state, 'submit', scenario)
+    assert.equal(state.phase, 'submitting')
+    assert.equal(step(state, 'back', scenario), state)
+    assert.equal(step(state, 'next', scenario), state)
+    state = step(state, 'settle', scenario, { revision: state.revision })
+    assert.equal(state.submittedSummary, 'Project: Northwind partner readouts, Priority: High')
+    assert.equal(state.phase, 'resuming')
+    assert.deepEqual(state.values, {})
+  }
+})
+
+test('page validation is local, while final validation returns to the first invalid answer', () => {
+  let state = step(newRequest(form), 'edit', form, { key: 'project', value: 'Agents Platform v2' })
+  state = step(state, 'edit', form, { key: 'priority', value: 'Urgent' })
+  state = step(state, 'next')
+  assert.equal(state.questionIndex, 1)
+  assert.equal(state.errors.priority, undefined)
+  state = step(state, 'submit')
+  assert.equal(state.phase, 'pending')
+  assert.equal(state.questionIndex, 1)
+  assert.ok(state.errors.priority)
+  state = step(state, 'edit', form, { key: 'project', value: '' })
+  state = step(state, 'submit')
+  assert.equal(state.questionIndex, 0)
+  assert.ok(state.errors.project)
+  assert.equal(state.submittedSummary, '')
+})
+
+test('Jira allows unanswered Priority, still requires Project, and validates Priority when supplied', () => {
+  for (const scenario of elicitationScenarios.filter(item => item.schema?.properties.priority)) {
+    let state = step(newRequest(scenario), 'submit', scenario)
+    assert.ok(state.errors.project)
+    assert.equal(state.errors.priority, undefined)
+    state = step(state, 'edit', scenario, { key: 'project', value: 'Agents Platform v2' })
+    state = step(state, 'next', scenario)
+    assert.equal(state.questionIndex, 1)
+    assert.equal(state.values.priority, '')
+    state = step(state, 'edit', scenario, { key: 'priority', value: 'Urgent' })
+    state = step(state, 'submit', scenario)
+    assert.equal(state.phase, 'pending')
+    assert.ok(state.errors.priority)
+    state = step(state, 'edit', scenario, { key: 'priority', value: '' })
+    state = step(state, 'submit', scenario)
+    assert.equal(state.phase, 'submitting')
+    state = step(state, 'settle', scenario, { revision: state.revision })
+    assert.equal(state.submittedSummary, 'Project: Agents Platform v2')
+    state = step(state, 'finish', scenario, { revision: state.revision })
+    assert.equal(state.result, true)
+  }
+})
+
+test('paging survives failure and retry, resets on restart, and cannot navigate stopped requests', () => {
+  let state = step(newRequest(form), 'edit', form, { key: 'project', value: 'Agents Platform v2' })
+  state = step(state, 'next')
+  const failed = step(state, 'fail')
+  assert.equal(step(failed, 'back'), failed)
+  const retried = step(failed, 'retry')
+  assert.equal(retried.questionIndex, 1)
+  assert.deepEqual(retried.values, state.values)
+  assert.equal(step(retried, 'restart').questionIndex, 0)
+  for (const type of ['decline', 'cancel', 'expire']) {
+    const stopped = step(state, type)
+    assert.equal(step(stopped, 'back'), stopped)
+    assert.equal(step(stopped, 'next'), stopped)
+  }
+})
+
+test('single-question Jira and group chat complete on Project alone without changing the multi-question draft', () => {
+  let requests = initialRequests()
+  requests = act(requests, 'jira', 'edit', { key: 'project', value: 'Agents Platform v2' })
+  requests = act(requests, 'jira', 'next')
+  requests = act(requests, 'jira', 'edit', { key: 'priority', value: 'High' })
+  const multiQuestionDraft = requests.jira
+  for (const id of ['jira-single', 'group']) {
+    requests = act(requests, id, 'submit')
+    assert.equal(requests[id].phase, 'pending')
+    assert.ok(requests[id].errors.project)
+    requests = act(requests, id, 'edit', { key: 'project', value: '  Conversational AI  ' })
+    requests = act(requests, id, 'submit')
+    assert.equal(requests[id].phase, 'submitting')
+    assert.deepEqual(requests[id].values, { project: 'Conversational AI' })
+    requests = act(requests, id, 'settle', { revision: 0 })
+    assert.equal(requests[id].phase, 'resuming')
+    assert.equal(requests[id].submittedSummary, 'Project: Conversational AI')
+    requests = act(requests, id, 'finish', { revision: 0 })
+    assert.equal(requests[id].result, true)
+    requests = act(requests, id, 'restart')
+    assert.equal(requests.jira, multiQuestionDraft)
+    assert.deepEqual(requests[id].values, { project: '' })
+  }
+})
+
 test('public task status keeps waiting generic without exposing answers and stops after resolution', () => {
   const pending = { ...newRequest(form), values: { project: 'Private project', priority: 'High' } }
   assert.equal(getRequestStatusLabel(pending, 'Jira', 'Alex'), 'Jira is waiting for input')
@@ -51,8 +165,9 @@ test('required and enum validation prevents submission and preserves editable va
 })
 
 test('Jira accepts and summarizes a trimmed custom project while Priority stays a strict enum', () => {
-  for (const scenario of elicitationScenarios.filter(item => item.mode === 'form')) {
+  for (const scenario of elicitationScenarios.filter(item => item.schema?.properties.priority)) {
     let state = step(newRequest(scenario), 'edit', scenario, { key: 'project', value: '  Northwind partner readouts  ' })
+    state = step(state, 'edit', scenario, { key: 'priority', value: 'Medium' })
     state = step(state, 'submit', scenario)
     assert.equal(state.phase, 'submitting')
     assert.equal(state.values.project, 'Northwind partner readouts')
@@ -188,8 +303,9 @@ test('sequential requests validate and accept Project separately before Priority
   assert.equal(requests['jira-project'].submittedSummary, 'Project: Agents Platform v2')
   assert.equal(requests['jira-project'].result, false)
   assert.equal(requests['jira-priority'].phase, 'pending')
-  assert.deepEqual(requests['jira-priority'].values, { priority: 'Medium' })
+  assert.deepEqual(requests['jira-priority'].values, { priority: '' })
   assert.equal(requests['jira-priority'].submittedSummary, '')
+  requests = act(requests, 'jira-priority', 'edit', { key: 'priority', value: 'Medium' })
   requests = act(requests, 'jira-priority', 'submit')
   requests = act(requests, 'jira-priority', 'settle', { revision: 0 })
   assert.equal(requests['jira-priority'].phase, 'resuming')
@@ -239,7 +355,7 @@ test('Jira demo reset clears both request variants and rejects stale completions
     assert.equal(requests[id].submittedSummary, '')
   }
   assert.equal(requests['jira-project'].values.project, '')
-  assert.equal(requests['jira-priority'].values.priority, 'Medium')
+  assert.equal(requests['jira-priority'].values.priority, '')
   const resetPriority = requests['jira-priority']
   requests = acceptProject(requests)
   requests = act(requests, 'jira-priority', 'settle', { revision: 0 })

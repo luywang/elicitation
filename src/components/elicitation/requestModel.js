@@ -2,6 +2,7 @@ export function newRequest(scenario, revision = 0) {
   return {
     revision,
     phase: 'pending',
+    questionIndex: 0,
     values: Object.fromEntries(Object.entries(scenario.schema?.properties || {}).map(
       ([key, field]) => [key, field.default ?? (field.type === 'boolean' ? false : '')],
     )),
@@ -60,13 +61,38 @@ export function transitionRequest(state, action, scenario) {
     case 'edit':
       if (state.phase !== 'pending') return state
       return { ...state, values: { ...state.values, [action.key]: action.value }, errors: { ...state.errors, [action.key]: undefined } }
+    case 'next': {
+      if (state.phase !== 'pending' || scenario.mode !== 'form') return state
+      const keys = Object.keys(scenario.schema.properties)
+      const key = keys[state.questionIndex]
+      if (state.questionIndex >= keys.length - 1) return state
+      const errors = validateValues({
+        ...scenario.schema,
+        properties: { [key]: scenario.schema.properties[key] },
+      }, state.values)
+      return {
+        ...state,
+        errors: { ...state.errors, [key]: errors[key] },
+        questionIndex: errors[key] ? state.questionIndex : state.questionIndex + 1,
+      }
+    }
+    case 'back':
+      return state.phase === 'pending'
+        ? { ...state, questionIndex: Math.max(0, state.questionIndex - 1) }
+        : state
     case 'submit': {
       if (state.phase !== 'pending') return state
       const values = Object.fromEntries(Object.entries(state.values).map(([key, value]) => [
         key, typeof value === 'string' && !scenario.schema.properties[key]?.enum ? value.trim() : value,
       ]))
       const errors = validateValues(scenario.schema, values)
-      return { ...state, values, errors, phase: Object.keys(errors).length ? 'pending' : 'submitting', notice: '' }
+      const firstInvalidIndex = Object.keys(scenario.schema.properties).findIndex(key => errors[key])
+      return {
+        ...state, values, errors,
+        questionIndex: firstInvalidIndex === -1 ? state.questionIndex : firstInvalidIndex,
+        phase: firstInvalidIndex === -1 ? 'submitting' : 'pending',
+        notice: '',
+      }
     }
     case 'consent':
       if (state.phase !== 'pending') return state

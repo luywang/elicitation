@@ -108,7 +108,7 @@ const issueFieldOptions = { project: ['Agents Platform v2', 'Conversational AI']
 
 const issueSchema = {
   type: 'object',
-  required: ['project', 'priority'],
+  required: ['project'],
   properties: {
     project: {
       type: 'string',
@@ -119,31 +119,48 @@ const issueSchema = {
       type: 'string',
       title: 'Priority',
       enum: ['Low', 'Medium', 'High'],
-      default: 'Medium',
     },
   },
 }
 
+const projectSchema = {
+  type: 'object',
+  required: ['project'],
+  properties: { project: issueSchema.properties.project },
+}
+
+const jiraScenario = {
+  id: 'jira',
+  chatId: 4,
+  agentId: 4,
+  label: 'Jira (Multi-question)',
+  promptMessageId: 'jira-ask',
+  draft: reminderDemoDraft,
+  mode: 'form',
+  server: 'Northwind Jira MCP',
+  message: 'Choose a project and priority for the handoff docs.',
+  schema: issueSchema,
+  fieldOptions: issueFieldOptions,
+  task: 'Document cross-tenant handoff for partner readouts',
+  messages: [
+    { id: 'jira-context', senderId: 4, text: 'JIRA-4593 is still New. Kevin owns the guest-tenant re-auth fix; David is covering the migration guide.', time: '10:18 AM' },
+    { id: 'jira-ask', senderId: 'me', text: 'create a ticket: document cross-tenant handoff for partner readouts. assign to David Nguyen.', time: '10:19 AM' },
+    { id: 'jira-request', senderId: 4, elicitationId: 'jira', time: '10:19 AM' },
+  ],
+  result: '✅ Demo ticket created: "Document cross-tenant handoff for partner readouts". Assigned to David Nguyen.',
+}
+
 export const elicitationScenarios = [
+  jiraScenario,
   {
-    id: 'jira',
-    chatId: 4,
-    agentId: 4,
-    label: 'Jira (Form mode)',
-    promptMessageId: 'jira-ask',
-    draft: reminderDemoDraft,
-    mode: 'form',
-    server: 'Northwind Jira MCP',
-    message: 'Choose a project and priority for the handoff docs.',
-    schema: issueSchema,
-    fieldOptions: issueFieldOptions,
-    task: 'Document cross-tenant handoff for partner readouts',
-    messages: [
-      { id: 'jira-context', senderId: 4, text: 'JIRA-4593 is still New. Kevin owns the guest-tenant re-auth fix; David is covering the migration guide.', time: '10:18 AM' },
-      { id: 'jira-ask', senderId: 'me', text: 'create a ticket: document cross-tenant handoff for partner readouts. assign to David Nguyen.', time: '10:19 AM' },
-      { id: 'jira-request', senderId: 4, elicitationId: 'jira', time: '10:19 AM' },
-    ],
-    result: '✅ Demo ticket created: "Document cross-tenant handoff for partner readouts". Assigned to David Nguyen.',
+    ...jiraScenario,
+    id: 'jira-single',
+    label: 'Jira (Single-question)',
+    message: 'Choose a project for the handoff docs.',
+    schema: projectSchema,
+    messages: jiraScenario.messages.map(message => message.elicitationId
+      ? { ...message, elicitationId: 'jira-single' }
+      : message),
   },
   {
     id: 'github',
@@ -168,13 +185,13 @@ export const elicitationScenarios = [
     id: 'group',
     chatId: 16,
     agentId: 4,
-    label: 'Jira form in group chat',
+    label: "Group chat (Alex's private view)",
     promptMessageId: 'group-ask',
     draft: reminderDemoDraft,
     mode: 'form',
     server: 'Northwind Jira MCP',
-    message: 'Choose a project and priority for the handoff docs.',
-    schema: issueSchema,
+    message: 'Choose a project for the handoff docs.',
+    schema: projectSchema,
     fieldOptions: issueFieldOptions,
     task: 'Document cross-tenant handoff for partner readouts',
     isPrivate: true,
@@ -186,6 +203,23 @@ export const elicitationScenarios = [
       { id: 'group-reply', senderId: 12, text: 'thanks Kevin. keeping the readout scoped to the current milestone.', time: '10:27 AM' },
     ],
     result: '✅ Demo ticket created: "Document cross-tenant handoff for partner readouts". Assigned to David Nguyen.',
+  },
+]
+
+export const elicitationDemoScenarios = [
+  ...elicitationScenarios.filter(scenario => scenario.mode === 'form').map(scenario => ({
+    id: scenario.id,
+    scenarioId: scenario.id,
+    chatId: scenario.chatId,
+    label: scenario.label,
+    sharedView: false,
+  })),
+  {
+    id: 'group-audience',
+    scenarioId: 'group',
+    chatId: 16,
+    label: 'Group chat (Audience view)',
+    sharedView: true,
   },
 ]
 
@@ -202,7 +236,7 @@ export const jiraSequentialRequests = ['project', 'priority'].map((key, index) =
   task: `${issueSchema.properties[key].title} for the partner-readout documentation ticket`,
   schema: {
     type: 'object',
-    required: [key],
+    required: issueSchema.required.filter(requiredKey => requiredKey === key),
     properties: { [key]: issueSchema.properties[key] },
   },
 }))

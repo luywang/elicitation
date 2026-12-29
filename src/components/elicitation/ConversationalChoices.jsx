@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check } from '../common'
 import ElicitationNavigation from './ElicitationNavigation'
 import { getFieldOptions } from './requestModel'
@@ -64,36 +64,28 @@ function ChoiceField({ scenario, fieldKey, field, value, error, descriptionId, o
   )
 }
 
-export default function ConversationalChoices({ scenario, request, dispatch, busy, sequence, onPreviousRequest }) {
-  const firstQuestionRef = useRef(null)
-  const action = type => dispatch({ id: scenario.id, type })
-
-  useEffect(() => {
-    firstQuestionRef.current?.focus({ preventScroll: true })
-  }, [])
-
+export default function ConversationalChoices({ scenario, request, dispatch, busy, fields, navigation, onSubmit }) {
   const submit = event => {
     event.preventDefault()
     if (busy) return
-    action('submit')
+    onSubmit()
   }
 
   return (
     <form className="conversational-form" noValidate onSubmit={submit}>
-      {Object.entries(scenario.schema.properties).map(([fieldKey, field], index) => {
+      {fields.map(([fieldKey, field]) => {
         const id = `${scenario.id}-${fieldKey}`
         const error = request.errors[fieldKey]
         const descriptionId = [field.description && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
         return (
           <div className="conversational-question" key={fieldKey}>
             <fieldset
-              ref={index === 0 ? firstQuestionRef : undefined}
               disabled={busy}
               tabIndex={-1}
               aria-describedby={descriptionId}
               aria-invalid={!!error}
             >
-              <legend>{field.title} {scenario.schema.required.includes(fieldKey) && <span className="elicitation-required">*</span>}</legend>
+              <legend>{field.title} {scenario.schema.required.includes(fieldKey) ? <span className="elicitation-required">*</span> : '(optional)'}</legend>
               <ChoiceField
                 scenario={scenario}
                 fieldKey={fieldKey}
@@ -110,19 +102,7 @@ export default function ConversationalChoices({ scenario, request, dispatch, bus
         )
       })}
       <div className="elicitation-controls">
-        {sequence ? <ElicitationNavigation
-          index={sequence.index}
-          total={sequence.total}
-          busy={busy}
-          onBack={onPreviousRequest}
-          onDecline={() => action('decline')}
-          notice={scenario.nextRequestId ? 'Next submits this answer.' : undefined}
-        /> : (
-          <div className="elicitation-actions">
-            <button type="button" className="elicitation-secondary" disabled={busy} onClick={() => action('decline')}>Decline</button>
-            <button type="submit" className="elicitation-primary" disabled={busy}>{busy ? 'Submitting...' : 'Submit'}</button>
-          </div>
-        )}
+        <ElicitationNavigation {...navigation} />
       </div>
     </form>
   )

@@ -14,7 +14,6 @@ import {
   pollyAgent,
   breakthuAgent,
   elicitationScenarios,
-  jiraSequentialRequests,
 } from '../data'
 import { Avatar, TypingIndicator } from './common'
 import MessageRow from './MessageRow'
@@ -100,7 +99,9 @@ export default function ChatView({
     : 2
   const allChats = [...favorites, ...projectNorthwind, ...chatList]
   const chatEntry = allChats.find((c) => c.contactId === activeChatId)
-  const prototypeScenario = elicitationScenarios.find(item => item.chatId === activeChatId)
+  const [scenarioSelections, setScenarioSelections] = useState({})
+  const prototypeScenario = elicitationScenarios.find(item => item.chatId === activeChatId && item.id === scenarioSelections[activeChatId])
+    || elicitationScenarios.find(item => item.chatId === activeChatId)
   const draft = chatEntry?.draft || (!navIntent ? prototypeScenario?.draft : '') || ''
   const parsedDraft = parseDraft(draft)
 
@@ -215,13 +216,12 @@ export default function ChatView({
       return
     }
     const scenarioCard = document.querySelector('.chat-messages .elicitation-message')
-    const activeScenario = elicitationScenarios.find(item => item.chatId === activeChatId)
-    if (scenarioCard && !extraMessages[`elicitation-${activeScenario.id}`]?.length) {
+    if (scenarioCard && !extraMessages[`elicitation-${prototypeScenario.id}`]?.length) {
       scenarioCard.scrollIntoView({ behavior: 'smooth', block: 'start' })
     } else {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [extraMessages, activeChatId, activeSessionId, mainTypingAgentId, highlightMessageId])
+  }, [extraMessages, activeChatId, activeSessionId, mainTypingAgentId, highlightMessageId, prototypeScenario])
 
   // Mirror the rail's Jira thread messages back into the source chat's
   // session so the conversation is discoverable from Jira's sessions list.
@@ -242,10 +242,9 @@ export default function ChatView({
 
   const sessionMsgs = activeSessionId && (dynamicSessionMessages[activeSessionId] || sessionMessages[activeSessionId])
   const scenario = scenarioEnabled && !activeSessionId && prototypeScenario
-  const requestScenarios = scenario ? scenario.id === 'jira' ? demo.jiraRequests : [scenario] : []
+  const requestScenarios = scenario ? [scenario] : []
   const activeRequestScenario = requestScenarios.at(-1)
   const activeRequestId = activeRequestScenario?.id
-  const isFollowupRequest = !!activeRequestScenario?.previousRequestId
   const request = activeRequestScenario && demo.requests[activeRequestId]
   const hidePrivateRequest = scenario?.isPrivate && demo.sharedView
   const requestActive = request && ['pending', 'submitting', 'waiting', 'checking', 'failed'].includes(request.phase)
@@ -308,15 +307,7 @@ export default function ChatView({
 
   useEffect(() => {
     requestHighlightCleanup.current?.()
-    if (!isFollowupRequest || demo.placement === 'overlay') return
-    const element = document.getElementById(`elicitation-${activeRequestId}`)
-    const target = dockedRequest
-      ? document.getElementById(`elicitation-anchor-${activeRequestId}`)
-      : element?.closest('.elicitation-message')
-    if (dockedRequest) dockRevealPending.current = true
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    element?.focus({ preventScroll: true })
-  }, [activeRequestId, dockedRequest, isFollowupRequest, demo.placement])
+  }, [activeRequestId, dockedRequest, demo.placement, hidePrivateRequest])
 
   const { agentsInConversation, recommendedAgents } = (() => {
     if (activeChatId === 11) {
@@ -688,16 +679,12 @@ export default function ChatView({
     const isPanel = presentation === 'panel'
     const card = (
       <ElicitationCard
+        key={requestScenario.id}
         scenario={requestScenario}
         request={demo.requests[requestScenario.id]}
         dispatch={demo.dispatch}
         fieldStyle={demo.fieldStyle}
         showSender={isPanel}
-        sequence={requestScenario.parentId ? {
-          index: jiraSequentialRequests.findIndex(item => item.id === requestScenario.id),
-          total: jiraSequentialRequests.length,
-          previousSummary: demo.requests[requestScenario.previousRequestId]?.submittedSummary,
-        } : undefined}
         autoFocus={demo.placement !== 'overlay' || (overlayRequest && requestScenario.id === activeRequestId)}
       />
     )
@@ -744,20 +731,18 @@ export default function ChatView({
           scenario={scenario}
           requestScenario={activeRequestScenario}
           demo={demo}
-          onSelect={chatId => {
+          onSelect={({ chatId, scenarioId, sharedView }) => {
             if (!inputValue && !composeMention) {
-              setInputValue(elicitationScenarios.find(item => item.chatId === chatId).draft)
+              setInputValue(elicitationScenarios.find(item => item.id === scenarioId).draft)
             }
+            setScenarioSelections(previous => ({ ...previous, [chatId]: scenarioId }))
             setScenarioEnabled(true)
             setActiveSessionId(null)
             setShowSessions(false)
+            demo.setSharedView(sharedView)
             onSelectChat(chatId)
           }}
           onRestart={restartScenario}
-          onJiraFlowChange={value => {
-            demo.setJiraFlow(value)
-            restartScenario()
-          }}
         />
         <div className="chat-messages">
           {isChannel ? (

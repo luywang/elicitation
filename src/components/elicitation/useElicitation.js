@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useState } from 'react'
-import { elicitationScenarios, jiraSequentialRequests } from '../../data'
+import { elicitationScenarios } from '../../data'
 import { newRequest, transitionRequests } from './requestModel'
 
-const requestScenarios = [...elicitationScenarios, ...jiraSequentialRequests]
+const requestScenarios = elicitationScenarios
 
 function reducer(requests, action) {
   return transitionRequests(requests, action, requestScenarios)
@@ -15,10 +15,6 @@ export default function useElicitation() {
   const [placement, setPlacement] = useState('inline')
   const [sharedView, setSharedView] = useState(false)
   const [fieldStyle, setFieldStyle] = useState('conversational')
-  const [jiraFlow, setJiraFlow] = useState('sequential')
-  const jiraRequests = jiraFlow === 'sequential'
-    ? jiraSequentialRequests.filter(scenario => !scenario.previousRequestId || requests[scenario.previousRequestId].phase === 'completed')
-    : [elicitationScenarios.find(scenario => scenario.id === 'jira')]
 
   useEffect(() => {
     const timers = Object.entries(requests).flatMap(([id, request]) => {
@@ -35,6 +31,6 @@ export default function useElicitation() {
 
   return {
     requests, dispatch, placement, setPlacement, sharedView, setSharedView,
-    fieldStyle, setFieldStyle, jiraFlow, setJiraFlow, jiraRequests,
+    fieldStyle, setFieldStyle,
   }
 }

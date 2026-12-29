@@ -1,27 +1,35 @@
 .elicitation-card {
   width: 100%;
   max-width: 520px;
-  background: #fff;
-  border: 1px solid #d1d1d1;
-  border-left: 3px solid #5b5fc7;
-  border-radius: 8px;
+  background: #f5f5f5;
+  border: 1px solid transparent;
+  border-radius: 4px;
   color: #242424;
   font-size: 14px;
-  box-shadow: 0 2px 6px #00000006;
+  box-shadow: none;
+  padding: 12px;
   overflow: hidden;
 }
 
+.elicitation-widget {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #d1d1d1;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.elicitation-card > .elicitation-privacy { margin-bottom: 8px; }
+
 .elicitation-card-awaiting {
   border: 1px dashed #b3b3b3;
-  border-radius: 12px;
   background: #f5f5f5;
   box-shadow: none;
 }
 
-.elicitation-card-awaiting .elicitation-content { background: transparent; border-top-color: #e1e1e1; }
+.elicitation-card-panel.elicitation-card-awaiting { border-radius: 12px; }
 .elicitation-card-panel { position: relative; min-height: 0; max-width: none; overflow-y: auto; overscroll-behavior: contain; background: #f5f5f5; }
-.elicitation-card-panel .elicitation-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
-.elicitation-card-panel .elicitation-privacy { min-width: 0; }
+.elicitation-card-panel .elicitation-sender { margin-bottom: 6px; }
 .elicitation-sender { display: flex; align-items: center; flex-shrink: 0; gap: 6px; color: #242424; font-size: 13px; font-weight: 400; }
 .elicitation-sender span { min-width: 0; overflow-wrap: anywhere; }
 
@@ -45,15 +53,16 @@
 
 .elicitation-host-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  padding: 8px 12px 0;
+  padding: 12px 12px 8px;
 }
 
 .elicitation-identity { flex: 1; min-width: 0; }
 .elicitation-server { color: #616161; font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
 .elicitation-close { width: 24px; height: 24px; align-self: flex-start; }
-.elicitation-status { display: flex; align-items: flex-start; gap: 6px; padding: 0 12px 4px; color: #5b5fc7; font-size: 12px; font-weight: 600; line-height: 20px; }
+.elicitation-status { display: flex; align-items: flex-start; gap: 6px; color: #5b5fc7; font-size: 12px; font-weight: 600; line-height: 20px; }
+.elicitation-status > span { min-width: 0; overflow-wrap: anywhere; }
 .elicitation-status svg { flex-shrink: 0; margin-top: 2px; }
 .elicitation-status-pending { color: #464aa0; font-size: 13px; }
 .elicitation-status-error, .elicitation-field-error { color: #a4262c; }
@@ -97,9 +106,8 @@
 .elicitation-link { border: 0; padding: 4px 0; font: inherit; font-size: 12px; color: #5b5fc7; background: transparent; cursor: pointer; text-align: left; }
 .elicitation-link:hover { text-decoration: underline; }
 .elicitation-link:disabled { color: #616161; cursor: wait; }
-.elicitation-receipt { padding: 0 12px 8px; color: #616161; font-size: 12px; display: grid; gap: 8px; }
+.elicitation-receipt { padding: 0 12px 12px; color: #616161; font-size: 12px; display: grid; gap: 8px; }
 .elicitation-previous-answer p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.elicitation-compact { border-left-color: #bdbdbd; box-shadow: none; }
 .elicitation-destination { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 4px; padding: 8px; }
 .elicitation-url { font-size: 12px; color: #616161; overflow-wrap: anywhere; line-height: 20px; user-select: text; }
 .elicitation-url strong { color: #242424; font-weight: 700; }
@@ -121,7 +129,7 @@
   .elicitation-card.elicitation-card-highlight { animation: none; background-color: #fdf0f0; border-color: #d9898b; }
 }
 @media (forced-colors: active) {
-  .elicitation-card, .elicitation-card-awaiting, .elicitation-field select { border-color: CanvasText; }
+  .elicitation-card, .elicitation-card-awaiting, .elicitation-widget, .elicitation-field select { border-color: CanvasText; }
   .elicitation-card.elicitation-card-highlight { animation: none; outline-color: Highlight; }
   .elicitation-choice-chip:has(input:checked) { border-color: Highlight; outline: 1px solid Highlight; }
   .elicitation-primary { border-color: ButtonText; }
@@ -131,14 +139,4 @@
   .elicitation-link { display: inline-flex; align-items: center; }
   .elicitation-close { width: 44px; height: 44px; }
   .elicitation-field .elicitation-choice { min-height: 44px; }
-}
-@container elicitation-chat (max-width: 400px) {
-  .elicitation-card-panel .elicitation-host-header { position: relative; display: block; }
-  .elicitation-card-panel .elicitation-identity { display: block; }
-  .elicitation-card-panel .elicitation-sender { padding-right: 32px; }
-  .elicitation-card-panel .elicitation-privacy { margin-top: 4px; }
-  .elicitation-card-panel .elicitation-close { position: absolute; top: 8px; right: 12px; }
-  @media (pointer: coarse) {
-    .elicitation-card-panel .elicitation-sender { min-height: 44px; padding-right: 52px; }
-  }
 }

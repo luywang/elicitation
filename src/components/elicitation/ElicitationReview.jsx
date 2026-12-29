@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { currentUser, elicitationScenarios } from '../../data'
+import { elicitationDemoScenarios } from '../../data'
 import { Clock, PrivateDisclaimer } from '../common'
 import './ElicitationReview.css'
 
-export default function ElicitationReview({ scenario, requestScenario, demo, onSelect, onRestart, onJiraFlowChange }) {
+export default function ElicitationReview({ scenario, requestScenario, demo, onSelect, onRestart }) {
   const request = requestScenario && demo.requests[requestScenario.id]
   const busy = request && ['submitting', 'checking', 'resuming'].includes(request.phase)
   const canInterrupt = request && ['pending', 'waiting'].includes(request.phase)
@@ -12,8 +12,8 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
       <div className="elicitation-review-top">
         <span className="elicitation-prototype-label">SELECT A DEMO SCENARIO:</span>
         <div className="elicitation-scenarios" role="group" aria-label="Prototype scenarios">
-          {elicitationScenarios.map(item => (
-            <button type="button" key={item.id} aria-pressed={scenario?.id === item.id} onClick={() => onSelect(item.chatId)}>{item.label}</button>
+          {elicitationDemoScenarios.map(item => (
+            <button type="button" key={item.id} aria-pressed={scenario?.id === item.scenarioId && (!scenario.isPrivate || demo.sharedView === item.sharedView)} onClick={() => onSelect(item)}>{item.label}</button>
           ))}
         </div>
         <details className="elicitation-review-options">
@@ -33,19 +33,6 @@ export default function ElicitationReview({ scenario, requestScenario, demo, onS
                 <option value="chips">Selectable chips</option>
                 <option value="radio">Radio buttons</option>
                 <option value="conversational">Conversational choices</option>
-              </select>
-            </label>}
-            {scenario?.id === 'jira' && <label>Jira request flow
-              <select aria-label="Jira request flow" value={demo.jiraFlow} disabled={busy} onChange={event => onJiraFlowChange(event.target.value)}>
-                <option value="combined">One request with two questions</option>
-                <option value="sequential">Two requests, one question each</option>
-              </select>
-              <span className="elicitation-review-note">Next submits Project, then Priority is requested. Back reviews the submitted Project read-only. Changing the flow resets the Jira demo.</span>
-            </label>}
-            {scenario?.isPrivate && <label>Group visibility preview
-              <select aria-label="Group visibility preview" value={demo.sharedView ? 'shared' : 'private'} onChange={event => demo.setSharedView(event.target.value === 'shared')}>
-                <option value="private">{currentUser.name.split(' ')[0]}&apos;s private view</option>
-                <option value="shared">Shared conversation history</option>
               </select>
             </label>}
             <div className="elicitation-review-actions">
@@ -101,7 +88,7 @@ export function ElicitationDock({ scenario, collapsed, onView, children }) {
   return (
     <div className={`elicitation-dock ${collapsed ? 'elicitation-dock-collapsed' : ''}`}>
       {collapsed && <RequestReminder scenario={scenario} onView={onView} controlsId={panelId} />}
-      {collapsed && scenario.isPrivate && <div className="elicitation-dock-privacy elicitation-privacy"><PrivateDisclaimer text="Only you can see this message" /></div>}
+      {collapsed && scenario.isPrivate && <div className="elicitation-dock-privacy elicitation-privacy"><PrivateDisclaimer text="Only you can see this" /></div>}
       <div id={panelId} className="elicitation-dock-content" hidden={collapsed}>{children}</div>
     </div>
   )
